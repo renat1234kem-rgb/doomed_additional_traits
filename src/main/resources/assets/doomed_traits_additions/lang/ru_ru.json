@@ -1,4 +1,19 @@
 {
   "doomed_traits_additions.category.title": "Дополнения к чертам Doomed",
-  "doomed_traits_additions.category.empty": "Пока пусто - черты появятся позже."
+  "doomed_traits_additions.category.conflict": "Слабоумие несовместимо с «Сообразительностью».",
+  "doomed_traits_additions.trait.lactose_intolerance.title": "Непереносимость лактозы",
+  "doomed_traits_additions.trait.lactose_intolerance.blurb": "Молоко для тебя как яд.",
+  "doomed_traits_additions.trait.lactose_intolerance.effect": "Любая еда с молоком или молочными продуктами (молоко, сыр, сливки, масло, торт и т. п.) вызывает рвоту при употреблении.",
+  "doomed_traits_additions.trait.dementia.title": "Слабоумие",
+  "doomed_traits_additions.trait.dementia.blurb": "Мысли ускользают, а учиться всё труднее.",
+  "doomed_traits_additions.trait.dementia.effect": "Интеллект стартует с 6 вместо 10, а опыт интеллекта набирается на 25% медленнее. Нельзя взять вместе с «Сообразительностью».",
+  "doomed_traits_additions.trait.sociophobia.title": "Социофобия",
+  "doomed_traits_additions.trait.sociophobia.blurb": "Чужие люди рядом уже сами по себе испытание.",
+  "doomed_traits_additions.trait.sociophobia.effect": "Рядом (примерно 6 блоков) с другими игроками или торговцами Doomed настроение понемногу ухудшается. Эффект прекращается, когда настроение падает до -45.",
+  "doomed_traits_additions.trait.vegetarian.title": "Вегетарианство",
+  "doomed_traits_additions.trait.vegetarian.blurb": "От мяса тебя выворачивает.",
+  "doomed_traits_additions.trait.vegetarian.effect": "Любая еда с мясом вызывает рвоту и -10 к настроению. Пока RBC ниже 75%, мясо есть можно: настроение падает всего на -5, но шанс рвоты 20% остаётся.",
+  "doomed_traits_additions.trait.anorexia.title": "Анорексия",
+  "doomed_traits_additions.trait.anorexia.blurb": "Тело давно разучилось держать вес.",
+  "doomed_traits_additions.trait.anorexia.effect": "Ты стартуешь с сильным (но не смертельным) недовесом. Сила и стойкость начинаются с 8 вместо 10."
 }

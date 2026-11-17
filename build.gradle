@@ -52,9 +52,8 @@ dependencies {
 
     // Doomed нужен только для компиляции. Положи свой jar в libs/doomedmatu.jar
     // (лицензия Doomed не разрешает раздавать его, поэтому репозиторий должен быть ПРИВАТНЫМ).
-    compileOnly fg.deobf(files('libs/doomedmatu.jar'))
-}
-    compileOnly files('libs/doomedmatu.jar')
+    // ВАЖНО: имя файла должно быть doomedmatu.jar (без версии), поэтому версия в координатах пустая.
+    compileOnly fg.deobf('any.group:doomedmatu:')
 }
 
 tasks.named('processResources', ProcessResources).configure {

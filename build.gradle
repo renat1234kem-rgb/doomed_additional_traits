@@ -50,10 +50,10 @@ dependencies {
         transitive = false
     }
 
-    // Doomed нужен только для компиляции. Положи свой jar в libs/doomedmatu.jar
+    // Doomed нужен только для компиляции. Файл лежит в libs/doomedmatu-0.4.7.3.jar
     // (лицензия Doomed не разрешает раздавать его, поэтому репозиторий должен быть ПРИВАТНЫМ).
-    // ВАЖНО: имя файла должно быть doomedmatu.jar (без версии), поэтому версия в координатах пустая.
-    compileOnly fg.deobf('any.group:doomedmatu:')
+    // Версия в координатах ДОЛЖНА совпадать с суффиксом имени файла: 0.4.7.3
+    compileOnly fg.deobf('any.group:doomedmatu:0.4.7.3')
 }
 
 tasks.named('processResources', ProcessResources).configure {

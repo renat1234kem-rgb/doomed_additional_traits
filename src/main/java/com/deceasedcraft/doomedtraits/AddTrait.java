@@ -1,21 +1,40 @@
 package com.deceasedcraft.doomedtraits;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Наши дополнительные недостатки. Цена отрицательная, как у недостатков Doomed
- * (отрицательная цена = даёт очки).
- *
- * Биты маски берутся с верхнего конца (30, 29, 28, ...), чтобы не пересечься с
- * чертами самого Doomed, которые занимают нижние биты (0..21 в версии 0.4.7.3).
- * Бит 31 использовать нельзя: Doomed отвергает отрицательные маски.
+ * Наши черты. cost > 0 - перк (стоит очков, в экране показывается как -N),
+ * cost < 0 - недостаток (даёт очки, показывается как +N).
+ * Бит в нашей собственной маске (mask2) = 1 << ordinal.
  */
 public enum AddTrait {
+    // --- недостатки ---
     LACTOSE_INTOLERANCE("lactose_intolerance", -1),
     DEMENTIA("dementia", -3),
     SOCIOPHOBIA("sociophobia", -2),
     VEGETARIAN("vegetarian", -3),
-    ANOREXIA("anorexia", -4);
+    ANOREXIA("anorexia", -3),
+    OPIATE_IMMUNITY("opiate_immunity", -2),
+    HARDCORE_SCHIZOPHRENIA("hardcore_schizophrenia", -4),
+    CHAIN_SMOKER("chain_smoker", -1),
+    // --- перки ---
+    IRON_SLEEP("iron_sleep", 1),
+    CANNIBAL("cannibal", 1),
+    GENIUS("genius", 3),
+    IN_SHAPE("in_shape", 3),
+    IRON_STOMACH("iron_stomach", 2),
+    OPTIMIST("optimist", 3),
+    FOCUSED("focused", 2);
 
-    private static final int TOP_BIT = 30;
+    private static final List<AddTrait> PERKS = new ArrayList<>();
+    private static final List<AddTrait> FLAWS = new ArrayList<>();
+
+    static {
+        for (AddTrait t : values()) {
+            (t.isPerk() ? PERKS : FLAWS).add(t);
+        }
+    }
 
     private final String id;
     private final int cost;
@@ -25,17 +44,24 @@ public enum AddTrait {
         this.cost = cost;
     }
 
-    public String id() {
-        return id;
-    }
-
-    /** Отрицательное число: сколько очков этот недостаток даёт. */
     public int cost() {
         return cost;
     }
 
+    public boolean isPerk() {
+        return cost > 0;
+    }
+
     public int bit() {
-        return 1 << (TOP_BIT - ordinal());
+        return 1 << ordinal();
+    }
+
+    public static List<AddTrait> perks() {
+        return PERKS;
+    }
+
+    public static List<AddTrait> flaws() {
+        return FLAWS;
     }
 
     public String titleKey() {

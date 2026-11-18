@@ -6,10 +6,16 @@
   "mixins": [
     "TraitMixin",
     "DoomedDataMixin",
-    "DoomCommandMixin"
+    "DoomCommandMixin",
+    "EnergyHandlerMixin",
+    "CannibalismServiceMixin",
+    "FumeExposureHandlerMixin",
+    "MoodRefusalHandlerMixin",
+    "ImaginaryFriendMixin"
   ],
   "client": [
-    "TraitSelectScreenAccessor"
+    "TraitSelectScreenAccessor",
+    "ClientDoomedDataMixin"
   ],
   "injectors": {
     "defaultRequire": 1

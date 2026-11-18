@@ -1,0 +1,463 @@
+package com.deceasedcraft.doomedtraits.server;
+
+import com.deceasedcraft.doomedtraits.AddTrait;
+import com.deceasedcraft.doomedtraits.AddTraits;
+import com.deceasedcraft.doomedtraits.net.ModNet;
+import com.deceasedcraft.doomedtraits.net.S2CFxPacket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import net.mattlives.doomedmatu.body.DespairHandler;
+import net.mattlives.doomedmatu.capability.DoomedData;
+import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/**
+ * Хардкорная шизофрения: каждые 2-10 минут случайная галлюцинация из таблицы ниже (сумма шансов = 100).
+ * Интервал короче при сильном повреждении мозга (1-6 мин) и длиннее при настроении выше 20 (6-15 мин).
+ */
+public final class SchizoManager {
+    // ---- настройки интервала (минуты) ----
+    private static final int BASE_MIN = 2;
+    private static final int BASE_MAX = 10;
+    private static final int HURT_MIN = 1;
+    private static final int HURT_MAX = 6;
+    private static final int HAPPY_ADD_MIN = 4;
+    private static final int HAPPY_ADD_MAX = 5;
+    private static final float HAPPY_MOOD = 20.0F;
+
+    private static final int TICKS_PER_MIN = 1200;
+
+    private interface Ev {
+        boolean run(ServerPlayer sp, DoomedData d);
+    }
+
+    private record Entry(String id, int weight, Ev ev) {
+    }
+
+    private record Task(long at, Consumer<ServerPlayer> run) {
+    }
+
+    private static final Map<UUID, Long> NEXT = new ConcurrentHashMap<>();
+    private static final Map<UUID, List<Task>> TASKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> GUN_DEADLINE = new ConcurrentHashMap<>();
+
+    private static final String[] INSULTS = {
+        "Ты правда думаешь, что у тебя получится?",
+        "Жалкое зрелище. Даже смотреть тошно.",
+        "Они все давно бы тебя бросили. Хорошо, что я рядом... пока.",
+        "Ты слабый. Я это вижу, и они тоже.",
+        "Ну давай, облажайся ещё раз. Ты это умеешь."
+    };
+    private static final String[] SNAPS = {
+        "Отстань от меня.",
+        "Заткнись уже, а?",
+        "Сам разбирайся, умник.",
+        "Не смотри на меня так."
+    };
+    private static final String[] COMFORTS = {
+        "Я рядом. Всё будет хорошо.",
+        "Дыши. Я с тобой.",
+        "Ты молодец, правда.",
+        "Мы справимся. Как всегда."
+    };
+    private static final String[] WHISPERS = {
+        "...слышишь?..",
+        "...не оборачивайся...",
+        "...они знают, где ты...",
+        "...кто-то стоит за спиной...",
+        "...ты один?.."
+    };
+
+    private static final List<Entry> TABLE = List.of(
+        new Entry("two_steps", 5, SchizoManager::twoSteps),
+        new Entry("invert_controls", 4, (sp, d) -> fx(sp, S2CFxPacket.INVERT, 120, 0)),
+        new Entry("self_harm_episode", 2, SchizoManager::selfHarm),
+        new Entry("frame_25", 4, (sp, d) -> fx(sp, S2CFxPacket.IMAGE, 2, 0)),
+        new Entry("phantom_sounds", 5, SchizoManager::phantomSounds),
+        new Entry("gun_at_head", 1, SchizoManager::gunAtHead),
+        new Entry("sudden_dyspnea", 4, SchizoManager::dyspnea),
+        new Entry("fake_vitals", 5, (sp, d) -> fx(sp, S2CFxPacket.FAKE_VITALS, 2400, 0)),
+        new Entry("waiter_swap", 5, SchizoManager::waiterSwap),
+        new Entry("scream", 5, SchizoManager::scream),
+        new Entry("friend_insults", 6, SchizoManager::friendInsults),
+        new Entry("friend_snaps", 5, (sp, d) -> friendLine(sp, d, SNAPS, -3.0F)),
+        new Entry("friend_comforts", 5, (sp, d) -> friendLine(sp, d, COMFORTS, 3.0F)),
+        new Entry("phantom_hurt", 4, SchizoManager::phantomHurt),
+        new Entry("phantom_pain", 3, SchizoManager::phantomPain),
+        new Entry("tunnel_vision", 3, (sp, d) -> fx(sp, S2CFxPacket.VIGNETTE, 100, 0)),
+        new Entry("whispers", 4, SchizoManager::whispers),
+        new Entry("heartbeat_tinnitus", 4, SchizoManager::heartbeat),
+        new Entry("hand_slips", 3, SchizoManager::dropItem),
+        new Entry("head_snap", 4, (sp, d) -> fx(sp, S2CFxPacket.HEAD_SNAP, 0, (sp.getRandom().nextBoolean() ? 1 : -1) * (60 + sp.getRandom().nextInt(80)))),
+        new Entry("panic_wave", 4, SchizoManager::panic),
+        new Entry("knock", 3, (sp, d) -> sound(sp, "doomedmatu:slam_doors", around(sp, 6, 10), 0.8F, 1.0F)),
+        new Entry("falling_feeling", 3, SchizoManager::falling),
+        new Entry("followed", 4, SchizoManager::followed),
+        new Entry("radio_static", 3, SchizoManager::radioStatic),
+        new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 40, 0))
+    );
+
+    private SchizoManager() {
+    }
+
+    // ================= планировщик =================
+
+    public static void tick(ServerPlayer sp) {
+        UUID id = sp.getUUID();
+        long now = sp.server.getTickCount();
+
+        List<Task> tasks = TASKS.get(id);
+        if (tasks != null && !tasks.isEmpty()) {
+            List<Task> due = new ArrayList<>();
+            synchronized (tasks) {
+                tasks.removeIf(t -> {
+                    if (t.at() <= now) {
+                        due.add(t);
+                        return true;
+                    }
+                    return false;
+                });
+            }
+            due.forEach(t -> t.run().accept(sp));
+        }
+
+        Long deadline = GUN_DEADLINE.get(id);
+        if (deadline != null && now >= deadline) {
+            GUN_DEADLINE.remove(id);
+            DoomedDataUtil.get(sp).ifPresent(d -> gunShot(sp, d));
+        }
+
+        if (sp.tickCount % 20 != 0) {
+            return;
+        }
+        DoomedDataUtil.get(sp).ifPresent(d -> {
+            if (!d.isActive() || !AddTraits.active(d, AddTrait.HARDCORE_SCHIZOPHRENIA)) {
+                NEXT.remove(id);
+                return;
+            }
+            Long next = NEXT.get(id);
+            if (next == null) {
+                NEXT.put(id, now + interval(sp, d));
+                return;
+            }
+            if (now < next || !sp.isAlive() || sp.isSleeping() || d.isDowned() || d.isNapping()) {
+                return;
+            }
+            fire(sp, d);
+            NEXT.put(id, now + interval(sp, d));
+        });
+    }
+
+    /** Интервал до следующего события в тиках. */
+    static long interval(ServerPlayer sp, DoomedData d) {
+        float damage = 1.0F - Math.max(0.0F, Math.min(100.0F, d.getBrain())) / 100.0F;
+        float t = Math.max(0.0F, Math.min(1.0F, (damage - 0.2F) / 0.6F));
+        int lo = Math.round(BASE_MIN + (HURT_MIN - BASE_MIN) * t);
+        int hi = Math.round(BASE_MAX + (HURT_MAX - BASE_MAX) * t);
+        if (d.getMood() > HAPPY_MOOD) {
+            lo += HAPPY_ADD_MIN;
+            hi += HAPPY_ADD_MAX;
+        }
+        int minutes = lo + sp.getRandom().nextInt(Math.max(1, hi - lo + 1));
+        return (long) minutes * TICKS_PER_MIN + sp.getRandom().nextInt(TICKS_PER_MIN);
+    }
+
+    private static void fire(ServerPlayer sp, DoomedData d) {
+        List<Entry> pool = new ArrayList<>(TABLE);
+        for (int attempt = 0; attempt < 6 && !pool.isEmpty(); attempt++) {
+            int total = pool.stream().mapToInt(Entry::weight).sum();
+            int roll = sp.getRandom().nextInt(total);
+            Entry chosen = pool.get(0);
+            for (Entry e : pool) {
+                roll -= e.weight();
+                if (roll < 0) {
+                    chosen = e;
+                    break;
+                }
+            }
+            if (chosen.ev().run(sp, d)) {
+                return;
+            }
+            pool.remove(chosen);
+        }
+    }
+
+    public static void forget(UUID id) {
+        NEXT.remove(id);
+        TASKS.remove(id);
+        GUN_DEADLINE.remove(id);
+    }
+
+    /** Для команд и отладки: запустить событие по id. */
+    public static boolean fireById(ServerPlayer sp, DoomedData d, String id) {
+        for (Entry e : TABLE) {
+            if (e.id().equals(id)) {
+                return e.ev().run(sp, d);
+            }
+        }
+        return false;
+    }
+
+    // ================= утилиты =================
+
+    private static void later(ServerPlayer sp, int ticks, Consumer<ServerPlayer> run) {
+        TASKS.computeIfAbsent(sp.getUUID(), k -> java.util.Collections.synchronizedList(new ArrayList<>()))
+            .add(new Task(sp.server.getTickCount() + ticks, run));
+    }
+
+    private static boolean fx(ServerPlayer sp, int type, int duration, int arg) {
+        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new S2CFxPacket(type, duration, arg));
+        return true;
+    }
+
+    private static Vec3 around(ServerPlayer sp, double min, double max) {
+        double ang = sp.getRandom().nextDouble() * Math.PI * 2.0;
+        double dist = min + sp.getRandom().nextDouble() * (max - min);
+        return sp.position().add(Math.cos(ang) * dist, 0.0, Math.sin(ang) * dist);
+    }
+
+    private static Vec3 behind(ServerPlayer sp, double dist) {
+        Vec3 look = sp.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0.0, look.z);
+        flat = flat.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : flat.normalize();
+        return sp.position().subtract(flat.scale(dist));
+    }
+
+    /** Звук, слышный только этому игроку. */
+    private static boolean sound(ServerPlayer sp, String id, Vec3 pos, float volume, float pitch) {
+        SoundEvent ev = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(id));
+        if (ev == null) {
+            return false;
+        }
+        sp.connection.send(new ClientboundSoundPacket(
+            Holder.direct(ev), SoundSource.PLAYERS, pos.x, pos.y, pos.z, volume, pitch, sp.getRandom().nextLong()
+        ));
+        return true;
+    }
+
+    private static boolean hint(ServerPlayer sp, String text) {
+        sp.displayClientMessage(Component.literal(text), true);
+        return true;
+    }
+
+    // ================= события =================
+
+    private static boolean twoSteps(ServerPlayer sp, DoomedData d) {
+        double ang = sp.getRandom().nextDouble() * Math.PI * 2.0;
+        Vec3 dir = new Vec3(Math.cos(ang), 0.0, Math.sin(ang));
+        for (int i = 0; i < 2; i++) {
+            later(sp, i * 8, p -> {
+                p.setDeltaMovement(dir.x * 0.42, p.getDeltaMovement().y, dir.z * 0.42);
+                p.hurtMarked = true;
+            });
+        }
+        return true;
+    }
+
+    private static boolean selfHarm(ServerPlayer sp, DoomedData d) {
+        if (d.getDespairTier() != 0) {
+            return false;
+        }
+        DespairHandler.forceEpisode(sp, d, false, false);
+        return true;
+    }
+
+    private static boolean phantomSounds(ServerPlayer sp, DoomedData d) {
+        switch (sp.getRandom().nextInt(4)) {
+            case 0 -> {
+                Vec3 base = behind(sp, 7);
+                for (int i = 0; i < 4; i++) {
+                    int step = i;
+                    later(sp, i * 9, p -> sound(p, "minecraft:block.stone.step", base.add(0, 0, step * 0.3), 0.8F, 0.9F));
+                }
+            }
+            case 1 -> sound(sp, "doomedmatu:colt_shot_far", around(sp, 20, 40), 1.0F, 1.0F);
+            case 2 -> sound(sp, "doomedmatu:mine", around(sp, 2, 5), 0.9F, 1.0F);
+            default -> sound(sp, "minecraft:entity.zombie.ambient", around(sp, 8, 16), 1.0F, 0.9F);
+        }
+        return true;
+    }
+
+    private static boolean hasFirearm(ServerPlayer sp) {
+        for (ItemStack s : sp.getInventory().items) {
+            if (s.isEmpty()) {
+                continue;
+            }
+            ResourceLocation key = ForgeRegistries.ITEMS.getKey(s.getItem());
+            if (key == null) {
+                continue;
+            }
+            String ns = key.getNamespace();
+            String path = key.getPath();
+            boolean gunName = path.contains("pistol") || path.contains("revolver") || path.contains("rifle")
+                || path.contains("shotgun") || path.contains("colt") || path.endsWith("_gun") || path.contains("smg");
+            if ((ns.equals("tacz") && path.contains("gun")) || (ns.equals("doomedguns") && gunName)
+                || (ns.equals("doomedmatu") && gunName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean gunAtHead(ServerPlayer sp, DoomedData d) {
+        if (!hasFirearm(sp) || GUN_DEADLINE.containsKey(sp.getUUID())) {
+            return false;
+        }
+        int window = 50 + sp.getRandom().nextInt(31);
+        GUN_DEADLINE.put(sp.getUUID(), sp.server.getTickCount() + window + 10L);
+        sound(sp, "doomedmatu:pistol_slide_rear", sp.position(), 0.8F, 1.0F);
+        return fx(sp, S2CFxPacket.GUN, window, 0);
+    }
+
+    public static void gunResolved(ServerPlayer sp, boolean success) {
+        if (success) {
+            GUN_DEADLINE.remove(sp.getUUID());
+            sp.displayClientMessage(Component.literal("Ты отдёргиваешь руку. Пистолета у виска не было."), true);
+        }
+    }
+
+    /** Не успел: сильное (но не смертельное) ранение головы. Упрощённо: урон мозгу, травма и шок. */
+    private static void gunShot(ServerPlayer sp, DoomedData d) {
+        sound(sp, "doomedmatu:pistolshot", sp.position(), 1.0F, 1.0F);
+        d.setBrain(Math.max(35.0F, d.getBrain() - 20.0F));
+        d.addTrauma(15.0F);
+        d.addHappiness(-10.0F);
+        fx(sp, S2CFxPacket.RED_FLASH, 30, 0);
+        fx(sp, S2CFxPacket.SHAKE, 60, 0);
+        hint(sp, "Выстрел. Звон в ушах. Ты жив.");
+    }
+
+    private static boolean dyspnea(ServerPlayer sp, DoomedData d) {
+        sound(sp, "doomedmatu:vocal_gasp_hard", sp.position(), 1.0F, 1.0F);
+        for (int i = 0; i < 5; i++) {
+            later(sp, i * 20, p -> DoomedDataUtil.get(p).ifPresent(dd -> dd.setSpO2(Math.min(dd.getSpO2(), 72.0F))));
+        }
+        return hint(sp, "Тебе нечем дышать!");
+    }
+
+    private static boolean waiterSwap(ServerPlayer sp, DoomedData d) {
+        String previous = FriendBridge.swapToWaiter(sp, 160);
+        if (previous == null) {
+            return false;
+        }
+        later(sp, 600, p -> FriendBridge.restore(p, previous));
+        return true;
+    }
+
+    private static boolean scream(ServerPlayer sp, DoomedData d) {
+        if (!(sp.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        SoundEvent ev = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("doomedmatu:vocal_agony"));
+        if (ev != null) {
+            level.playSound(null, sp.blockPosition(), ev, SoundSource.PLAYERS, 1.4F, 1.0F);
+        }
+        AABB box = sp.getBoundingBox().inflate(32.0);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && m.isAlive())) {
+            mob.setTarget(sp);
+        }
+        return hint(sp, "Ты вскрикиваешь.");
+    }
+
+    private static boolean friendInsults(ServerPlayer sp, DoomedData d) {
+        if (!FriendBridge.say(sp, pick(sp, INSULTS), 100)) {
+            return false;
+        }
+        later(sp, 260, p -> FriendBridge.say(p, pick(p, INSULTS), 100));
+        later(sp, 560, p -> FriendBridge.say(p, pick(p, INSULTS), 100));
+        d.addHappiness(-2.0F);
+        return true;
+    }
+
+    private static boolean friendLine(ServerPlayer sp, DoomedData d, String[] lines, float mood) {
+        if (!FriendBridge.say(sp, pick(sp, lines), 100)) {
+            return false;
+        }
+        d.addHappiness(mood);
+        return true;
+    }
+
+    private static String pick(ServerPlayer sp, String[] arr) {
+        return arr[sp.getRandom().nextInt(arr.length)];
+    }
+
+    private static boolean phantomHurt(ServerPlayer sp, DoomedData d) {
+        sound(sp, "minecraft:entity.player.hurt", sp.position(), 1.0F, 1.0F);
+        return fx(sp, S2CFxPacket.RED_FLASH, 10, 0);
+    }
+
+    private static boolean phantomPain(ServerPlayer sp, DoomedData d) {
+        sound(sp, "minecraft:entity.player.hurt", sp.position(), 0.6F, 0.8F);
+        fx(sp, S2CFxPacket.SHAKE, 40, 0);
+        d.addTrauma(2.0F);
+        d.addHappiness(-1.0F);
+        return hint(sp, "Фантомная боль...");
+    }
+
+    private static boolean whispers(ServerPlayer sp, DoomedData d) {
+        sound(sp, "doomedmatu:deep_maw_mimic_whisper", behind(sp, 2), 0.5F, 1.0F);
+        return hint(sp, pick(sp, WHISPERS));
+    }
+
+    private static boolean heartbeat(ServerPlayer sp, DoomedData d) {
+        sound(sp, "doomedmatu:tinnitus", sp.position(), 0.6F, 1.0F);
+        for (int i = 0; i < 8; i++) {
+            later(sp, i * 24, p -> sound(p, "doomedmatu:heartthump_heavy", p.position(), 0.9F, 1.0F));
+        }
+        return true;
+    }
+
+    private static boolean dropItem(ServerPlayer sp, DoomedData d) {
+        if (sp.getMainHandItem().isEmpty()) {
+            return false;
+        }
+        sp.drop(false);
+        return hint(sp, "Предмет выскользнул из руки.");
+    }
+
+    private static boolean panic(ServerPlayer sp, DoomedData d) {
+        d.addHappiness(-8.0F);
+        sound(sp, "doomedmatu:vocal_gasp1", sp.position(), 1.0F, 1.0F);
+        return fx(sp, S2CFxPacket.SHAKE, 40, 0);
+    }
+
+    private static boolean falling(ServerPlayer sp, DoomedData d) {
+        sound(sp, "minecraft:entity.player.big_fall", sp.position(), 0.8F, 1.0F);
+        return fx(sp, S2CFxPacket.SHAKE, 30, 0);
+    }
+
+    private static boolean followed(ServerPlayer sp, DoomedData d) {
+        Vec3 look = sp.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0.0, look.z);
+        Vec3 dir = flat.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : flat.normalize();
+        Vec3 start = sp.position();
+        for (int i = 0; i < 8; i++) {
+            double dist = 9.0 - i;
+            later(sp, i * 12, p -> sound(p, "minecraft:block.stone.step", start.subtract(dir.scale(dist)), 0.7F, 0.85F));
+        }
+        return true;
+    }
+
+    private static boolean radioStatic(ServerPlayer sp, DoomedData d) {
+        sound(sp, "doomedmatu:staticdying1", sp.position(), 0.5F, 1.0F);
+        return fx(sp, S2CFxPacket.SHAKE, 20, 0);
+    }
+}

@@ -1,5 +1,6 @@
 package com.deceasedcraft.doomedtraits;
 
+import com.deceasedcraft.doomedtraits.net.ModNet;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
@@ -10,6 +11,7 @@ public class DoomedTraitsAdditions {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public DoomedTraitsAdditions() {
+        ModNet.register();
         LOGGER.info("Doomed Traits Additions loaded");
     }
 }

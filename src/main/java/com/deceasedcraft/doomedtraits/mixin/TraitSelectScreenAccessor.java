@@ -16,6 +16,9 @@ public interface TraitSelectScreenAccessor {
     @Accessor(value = "mask", remap = false)
     void doomedtraitsadd$setMask(int mask);
 
+    @Accessor(value = "hovered", remap = false)
+    Trait doomedtraitsadd$getHovered();
+
     @Invoker(value = "refresh", remap = false)
     void doomedtraitsadd$refresh();
 

@@ -3,21 +3,20 @@ package com.deceasedcraft.doomedtraits;
 import net.mattlives.doomedmatu.body.Skills;
 
 /**
- * Сдвиг уровня навыка вниз на N уровней (для Слабоумия и Анорексии).
- * Опыт сдвигается так, чтобы доля прогресса внутри уровня сохранялась,
- * иначе полоска прогресса на экране статуса выглядела бы сломанной.
+ * Сдвиг уровня навыка на N уровней вниз (отрицательное N = вверх).
+ * Опыт сдвигается с сохранением доли прогресса внутри уровня.
  */
 public final class SkillShift {
     private SkillShift() {
     }
 
     public static float level(float stored, int down) {
-        return Math.max(0.0F, stored - down);
+        return Math.max(0.0F, Math.min(100.0F, stored - down));
     }
 
     public static float exp(float storedExp, int down) {
         int lvl = Skills.levelForExp(storedExp);
-        int eff = Math.max(0, lvl - down);
+        int eff = Math.max(0, Math.min(100, lvl - down));
         if (eff == lvl) {
             return storedExp;
         }

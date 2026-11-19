@@ -71,9 +71,36 @@ public final class FriendBridge {
         }
     }
 
+    /** Пушистый друг (Fur): постоянный друг Хардкорной шизофрении. */
+    public static final String FUR_ID = "doomedmatu:fur";
+    private static final java.util.Set<UUID> SWAPPED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /**
-     * Друг на одну реплику превращается в «Того, кто ждёт»; возвращает прежний id друга (или null).
-     * Вернуть обратно нужно через restore().
+     * Следит, чтобы у хардкорного шизофреника был именно пушистый друг (а не случайный друг Doomed),
+     * пока не идёт временная подмена на «Того, кто ждёт».
+     */
+    public static void ensureFriend(ServerPlayer sp) {
+        if (SWAPPED.contains(sp.getUUID())) {
+            return;
+        }
+        try {
+            Object state = states(sp).get(sp.getUUID());
+            ResourceLocation fur = ResourceLocation.tryParse(FUR_ID);
+            if (state == null || fur == null || !friends(sp).containsKey(fur)) {
+                return;
+            }
+            Field f = friendField(state);
+            if (!FUR_ID.equals(f.get(state))) {
+                f.set(state, FUR_ID);
+            }
+        } catch (Throwable t) {
+            warn(t);
+        }
+    }
+
+    /**
+     * Друг на одну реплику превращается в «Того, кто ждёт»; возвращает id друга, к которому нужно вернуться
+     * (или null, если подмена невозможна). Вернуть обратно нужно через restore().
      */
     public static String swapToWaiter(ServerPlayer sp, int durationTicks) {
         try {
@@ -83,14 +110,22 @@ public final class FriendBridge {
             if (state == null || def == null) {
                 return null;
             }
-            Field f = friendField(state);
-            String previous = (String) f.get(state);
             String text = randomLine(sp, def);
             if (text == null) {
                 return null;
             }
+            Field f = friendField(state);
+            String previous = (String) f.get(state);
+            if (previous == null || previous.isEmpty() || WAITER_ID.equals(previous)) {
+                previous = FUR_ID;
+            }
             f.set(state, WAITER_ID);
-            send(sp, def, text, durationTicks);
+            SWAPPED.add(sp.getUUID());
+            try {
+                send(sp, def, text, durationTicks);
+            } catch (Throwable t) {
+                warn(t);
+            }
             return previous;
         } catch (Throwable t) {
             warn(t);
@@ -99,15 +134,19 @@ public final class FriendBridge {
     }
 
     public static void restore(ServerPlayer sp, String previousId) {
+        SWAPPED.remove(sp.getUUID());
         try {
             Object state = states(sp).get(sp.getUUID());
             if (state != null && previousId != null) {
-                Field f = friendField(state);
-                f.set(state, previousId);
+                friendField(state).set(state, previousId);
             }
         } catch (Throwable t) {
             warn(t);
         }
+    }
+
+    public static void forget(UUID id) {
+        SWAPPED.remove(id);
     }
 
     @SuppressWarnings("unchecked")
@@ -133,6 +172,9 @@ public final class FriendBridge {
             new S2CImaginaryFriendLinePacket(id, name, "dta_" + System.nanoTime(), text, null, durationTicks)
         );
         Object appearance = call(def, "appearance");
+        if (appearance == null) {
+            return true; // у друга нет тела (например, «Тот, кто ждёт»): только голос и текст
+        }
         Method show = cls(sp, "ImaginaryFriendApparitions").getDeclaredMethod(
             "show", ServerPlayer.class, appearance.getClass(), int.class
         );

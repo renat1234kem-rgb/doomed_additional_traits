@@ -11,3 +11,8 @@
 - `server/FoodClassifier.java` - что считается мясом/молочкой
 - `assets/doomed_traits_additions/lang/` - тексты черт
 - `assets/doomed_traits_additions/textures/gui/hallucination.png` - картинка «25-го кадра»
+
+## Отладка (только в творческом режиме)
+- `/dta trait list | give <черта|all> | take <черта> | clear`
+- `/dta schizo list | status | fire <событие> | next <секунды>`
+- `/dta smoke` - выкурить сигарету сейчас (нужны сигарета и огонь)

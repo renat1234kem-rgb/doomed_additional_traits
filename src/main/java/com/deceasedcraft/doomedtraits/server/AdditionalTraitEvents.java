@@ -205,11 +205,17 @@ public final class AdditionalTraitEvents {
             return;
         }
         LAST_SMOKE.put(id, now);
+        smokeNow(sp, d);
+    }
+
+    /** Выкурить сигарету сейчас (для таймера и для отладки). */
+    public static boolean smokeNow(ServerPlayer sp, DoomedData d) {
+        UUID id = sp.getUUID();
         ItemStack cig = findItem(sp, DoomedItems.CIGARETTE.get());
         boolean hasLight = !findItem(sp, DoomedItems.LIGHTER.get()).isEmpty() || !findItem(sp, Items.FLINT_AND_STEEL).isEmpty();
         if (cig.isEmpty() || !hasLight) {
             sp.displayClientMessage(Component.literal("Тебя тянет закурить, но курить нечем."), true);
-            return;
+            return false;
         }
         cig.shrink(1);
         d.setSmokingTicks(800);
@@ -220,6 +226,7 @@ public final class AdditionalTraitEvents {
         d.setLungTar(d.getLungTar() + CIGARETTE_TAR);
         LAST_TAR.put(id, d.getLungTar());
         sp.displayClientMessage(Component.literal("Рука сама тянется к сигарете."), true);
+        return true;
     }
 
     private static ItemStack findItem(ServerPlayer sp, net.minecraft.world.item.Item item) {
@@ -267,6 +274,7 @@ public final class AdditionalTraitEvents {
         LAST_SMOKE.remove(id);
         LAST_TAR.remove(id);
         SchizoManager.forget(id);
+        FriendBridge.forget(id);
         Draft.forget(id);
     }
 }

@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -138,7 +139,8 @@ public final class TraitScreenCategory {
         ModNet.CHANNEL.sendToServer(new C2SDraftPacket(0));
     }
 
-    @SubscribeEvent
+    // LOWEST: рисуем последними, поверх чужих надписей (например, слоя FancyMenu)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderPost(ScreenEvent.Render.Post event) {
         Screen screen = event.getScreen();
         if (!isTraitScreen(screen)) {
@@ -150,11 +152,6 @@ public final class TraitScreenCategory {
         int cx = screen.width / 2;
         int dy = detailTop(screen);
 
-        // Подсказка Doomed «наведите курсор...» перекрывает описание: закрываем её всегда.
-        if (acc.doomedtraitsadd$getHovered() == null) {
-            gg.fill(cx - 230, dy + 3, cx + 230, dy + 17, OVERLAY);
-        }
-
         Layout l = layout(screen);
         if (l == null) {
             return;
@@ -162,6 +159,18 @@ public final class TraitScreenCategory {
         scrollPerk = Math.min(scrollPerk, maxScroll(AddTrait.perks(), l));
         scrollFlaw = Math.min(scrollFlaw, maxScroll(AddTrait.flaws(), l));
         AddTrait hovered = rowAt(l, event.getMouseX(), event.getMouseY());
+
+        // Подсказка «Наведите курсор...» убирается, когда курсор на какой-либо черте.
+        // Нижняя полоса закрывает её вариант под панелью описания, верхняя - обычное место Doomed (только для наших черт,
+        // у чужих там рисуется их собственное описание).
+        if (hovered != null || acc.doomedtraitsadd$getHovered() != null) {
+            int x0 = Math.max(0, cx - 260);
+            int x1 = Math.min(screen.width, cx + 260);
+            gg.fill(x0, screen.height - 36, x1, screen.height - 16, OVERLAY);
+            if (hovered != null) {
+                gg.fill(x0, dy + 2, x1, dy + 19, OVERLAY);
+            }
+        }
 
         gg.drawString(font, Component.translatable("doomed_traits_additions.category.title"), l.perkX(), l.headerY(), TITLE_COLOR, false);
         gg.fill(l.perkX(), l.headerY() + 11, l.flawX() + COL_W, l.headerY() + 12, LINE_COLOR);

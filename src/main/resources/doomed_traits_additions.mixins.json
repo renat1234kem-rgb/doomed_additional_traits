@@ -11,7 +11,8 @@
     "CannibalismServiceMixin",
     "FumeExposureHandlerMixin",
     "MoodRefusalHandlerMixin",
-    "ImaginaryFriendMixin"
+    "ImaginaryFriendMixin",
+    "ImaginaryFriendApparitionsMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",

@@ -44,6 +44,10 @@ public enum AddTrait {
         this.cost = cost;
     }
 
+    public String id() {
+        return id;
+    }
+
     public int cost() {
         return cost;
     }

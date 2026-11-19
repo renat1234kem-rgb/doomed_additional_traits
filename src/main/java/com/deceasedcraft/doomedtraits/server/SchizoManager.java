@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.mattlives.doomedmatu.body.DespairHandler;
+import net.mattlives.doomedmatu.body.Ragdoll;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
 import net.minecraft.core.Holder;
@@ -78,6 +79,28 @@ public final class SchizoManager {
         "Ты молодец, правда.",
         "Мы справимся. Как всегда."
     };
+    private static final String[] JOKES = {
+        "Знаешь, почему зомби не ходят в кино? Все места уже заняты такими же.",
+        "Если мы умрём, давай хотя бы красиво. Хотя ты, конечно, как получится.",
+        "Я тут посчитал: ты споткнулся уже в сто двадцатый раз. Рекорд!",
+        "Говорят, у меня нет чувства юмора. Но ты же смеёшься."
+    };
+    private static final String[] CALM = {
+        "Тише. Я присмотрю. Закрой глаза на секунду.",
+        "Вдох... выдох... Вот так. Ты справляешься.",
+        "Здесь никого нет. Только я. И я не уйду."
+    };
+    private static final String[] MEMORIES = {
+        "Ты вдруг вспоминаешь тёплый вечер у огня и запах горячего чая. Становится легче.",
+        "Перед глазами всплывает чей-то смех. Знакомый, добрый. Ты невольно улыбаешься.",
+        "Ты вспоминаешь дом. Не этот, а настоящий. Внутри что-то теплеет."
+    };
+    private static final String[][] RADIO = {
+        {"...приём... кто-нибудь слышит?..", "...мы у старых складов... не подходите к воде...", "...они уже внутри..."},
+        {"...эвакуация... точка: X {x}, Z {z}...", "...ждём тридцать минут...", "...никто не пришёл. Никто не придёт..."},
+        {"...алло?.. это ты?..", "...почему ты молчишь? Я же слышу, как ты дышишь...", "...оглянись..."},
+        {"...три... два... один...", "...ты не успел...", "...помехи..."}
+    };
     private static final String[] WHISPERS = {
         "...слышишь?..",
         "...не оборачивайся...",
@@ -97,23 +120,33 @@ public final class SchizoManager {
         new Entry("fake_vitals", 5, (sp, d) -> fx(sp, S2CFxPacket.FAKE_VITALS, 2400, 0)),
         new Entry("waiter_swap", 5, SchizoManager::waiterSwap),
         new Entry("scream", 5, SchizoManager::scream),
-        new Entry("friend_insults", 6, SchizoManager::friendInsults),
+        new Entry("friend_insults", 4, SchizoManager::friendInsults),
         new Entry("friend_snaps", 5, (sp, d) -> friendLine(sp, d, SNAPS, -3.0F)),
         new Entry("friend_comforts", 5, (sp, d) -> friendLine(sp, d, COMFORTS, 3.0F)),
+        new Entry("friend_joke", 3, (sp, d) -> friendLine(sp, d, JOKES, 2.0F)),
+        new Entry("calm_voice", 2, (sp, d) -> friendLine(sp, d, CALM, 3.0F)),
+        new Entry("warm_memory", 3, SchizoManager::warmMemory),
         new Entry("phantom_hurt", 4, SchizoManager::phantomHurt),
-        new Entry("phantom_pain", 3, SchizoManager::phantomPain),
-        new Entry("tunnel_vision", 3, (sp, d) -> fx(sp, S2CFxPacket.VIGNETTE, 100, 0)),
-        new Entry("whispers", 4, SchizoManager::whispers),
+        new Entry("phantom_pain", 2, SchizoManager::phantomPain),
+        new Entry("tunnel_vision", 2, (sp, d) -> fx(sp, S2CFxPacket.VIGNETTE, 100, 0)),
+        new Entry("whispers", 3, SchizoManager::whispers),
         new Entry("heartbeat_tinnitus", 4, SchizoManager::heartbeat),
         new Entry("hand_slips", 3, SchizoManager::dropItem),
         new Entry("head_snap", 4, (sp, d) -> fx(sp, S2CFxPacket.HEAD_SNAP, 0, (sp.getRandom().nextBoolean() ? 1 : -1) * (60 + sp.getRandom().nextInt(80)))),
-        new Entry("panic_wave", 4, SchizoManager::panic),
-        new Entry("knock", 3, (sp, d) -> sound(sp, "doomedmatu:slam_doors", around(sp, 6, 10), 0.8F, 1.0F)),
-        new Entry("falling_feeling", 3, SchizoManager::falling),
-        new Entry("followed", 4, SchizoManager::followed),
-        new Entry("radio_static", 3, SchizoManager::radioStatic),
+        new Entry("panic_wave", 3, SchizoManager::panic),
+        new Entry("knock", 2, (sp, d) -> sound(sp, "doomedmatu:slam_doors", around(sp, 6, 10), 0.8F, 1.0F)),
+        new Entry("falling_down", 3, SchizoManager::fallingDown),
+        new Entry("followed", 3, SchizoManager::followed),
+        new Entry("radio_voice", 3, SchizoManager::radioVoice),
         new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 40, 0))
     );
+
+    static {
+        int sum = TABLE.stream().mapToInt(Entry::weight).sum();
+        if (sum != 100) {
+            com.deceasedcraft.doomedtraits.DoomedTraitsAdditions.LOGGER.error("SchizoManager: сумма шансов {} вместо 100", sum);
+        }
+    }
 
     private SchizoManager() {
     }
@@ -153,6 +186,7 @@ public final class SchizoManager {
                 NEXT.remove(id);
                 return;
             }
+            FriendBridge.ensureFriend(sp);
             Long next = NEXT.get(id);
             if (next == null) {
                 NEXT.put(id, now + interval(sp, d));
@@ -176,8 +210,9 @@ public final class SchizoManager {
             lo += HAPPY_ADD_MIN;
             hi += HAPPY_ADD_MAX;
         }
-        int minutes = lo + sp.getRandom().nextInt(Math.max(1, hi - lo + 1));
-        return (long) minutes * TICKS_PER_MIN + sp.getRandom().nextInt(TICKS_PER_MIN);
+        long minTicks = (long) lo * TICKS_PER_MIN;
+        long maxTicks = (long) Math.max(lo, hi) * TICKS_PER_MIN;
+        return minTicks + (long) (sp.getRandom().nextDouble() * (maxTicks - minTicks));
     }
 
     private static void fire(ServerPlayer sp, DoomedData d) {
@@ -439,10 +474,6 @@ public final class SchizoManager {
         return fx(sp, S2CFxPacket.SHAKE, 40, 0);
     }
 
-    private static boolean falling(ServerPlayer sp, DoomedData d) {
-        sound(sp, "minecraft:entity.player.big_fall", sp.position(), 0.8F, 1.0F);
-        return fx(sp, S2CFxPacket.SHAKE, 30, 0);
-    }
 
     private static boolean followed(ServerPlayer sp, DoomedData d) {
         Vec3 look = sp.getLookAngle();
@@ -456,8 +487,85 @@ public final class SchizoManager {
         return true;
     }
 
-    private static boolean radioStatic(ServerPlayer sp, DoomedData d) {
-        sound(sp, "doomedmatu:staticdying1", sp.position(), 0.5F, 1.0F);
-        return fx(sp, S2CFxPacket.SHAKE, 20, 0);
+
+    private static boolean fallingDown(ServerPlayer sp, DoomedData d) {
+        if (d.isDowned()) {
+            return false;
+        }
+        float shock0 = d.getShock();
+        double ang = sp.getRandom().nextDouble() * Math.PI * 2.0;
+        Ragdoll.fling(sp, Math.cos(ang) * 0.25, 0.15, Math.sin(ang) * 0.25);
+        sound(sp, "minecraft:entity.player.big_fall", sp.position(), 0.9F, 1.0F);
+        fx(sp, S2CFxPacket.SHAKE, 30, 0);
+        // Ragdoll.fling поднимает шок; через ~3 секунды возвращаем прежний, чтобы Doomed сам поднял игрока.
+        later(sp, 60, p -> DoomedDataUtil.get(p).ifPresent(dd -> {
+            if (dd.getShock() <= 25.0F) {
+                dd.setShock(Math.min(dd.getShock(), Math.max(shock0, 5.0F)));
+            }
+        }));
+        return hint(sp, "Ноги подкашиваются, и ты падаешь...");
+    }
+
+    /** «Рация из пустоты»: помехи и три реплики подряд; в одном из сценариев - ложные координаты. */
+    private static boolean radioVoice(ServerPlayer sp, DoomedData d) {
+        String[] script = RADIO[sp.getRandom().nextInt(RADIO.length)];
+        int bx = sp.getBlockX() + (sp.getRandom().nextBoolean() ? 1 : -1) * (120 + sp.getRandom().nextInt(140));
+        int bz = sp.getBlockZ() + (sp.getRandom().nextBoolean() ? 1 : -1) * (120 + sp.getRandom().nextInt(140));
+        for (int i = 0; i < script.length; i++) {
+            String line = script[i].replace("{x}", String.valueOf(bx)).replace("{z}", String.valueOf(bz));
+            later(sp, i * 70, p -> {
+                sound(p, "doomedmatu:staticdying1", p.position(), 0.45F, 1.0F);
+                p.displayClientMessage(Component.literal("[Рация] " + line), false);
+            });
+        }
+        return fx(sp, S2CFxPacket.SHAKE, 15, 0);
+    }
+
+    private static boolean warmMemory(ServerPlayer sp, DoomedData d) {
+        d.addHappiness(4.0F);
+        sound(sp, "doomedmatu:vocal_gasp_exhale", sp.position(), 0.4F, 1.1F);
+        return hint(sp, pick(sp, MEMORIES));
+    }
+
+    // ================= отладка (команды /dta) =================
+
+    public static List<String> eventIds() {
+        List<String> ids = new ArrayList<>();
+        for (Entry e : TABLE) {
+            ids.add(e.id());
+        }
+        return ids;
+    }
+
+    public static int weightOf(String id) {
+        for (Entry e : TABLE) {
+            if (e.id().equals(id)) {
+                return e.weight();
+            }
+        }
+        return 0;
+    }
+
+    /** Через сколько секунд следующее событие, или -1, если таймер не запущен. */
+    public static long secondsUntilNext(ServerPlayer sp) {
+        Long next = NEXT.get(sp.getUUID());
+        return next == null ? -1 : Math.max(0, (next - sp.server.getTickCount()) / 20);
+    }
+
+    public static void setNextInSeconds(ServerPlayer sp, int seconds) {
+        NEXT.put(sp.getUUID(), sp.server.getTickCount() + seconds * 20L);
+    }
+
+    /** Границы интервала в минутах для описания в /dta schizo status. */
+    public static String intervalInfo(ServerPlayer sp, DoomedData d) {
+        float damage = 1.0F - Math.max(0.0F, Math.min(100.0F, d.getBrain())) / 100.0F;
+        float t = Math.max(0.0F, Math.min(1.0F, (damage - 0.2F) / 0.6F));
+        int lo = Math.round(BASE_MIN + (HURT_MIN - BASE_MIN) * t);
+        int hi = Math.round(BASE_MAX + (HURT_MAX - BASE_MAX) * t);
+        if (d.getMood() > HAPPY_MOOD) {
+            lo += HAPPY_ADD_MIN;
+            hi += HAPPY_ADD_MAX;
+        }
+        return lo + "-" + hi + " мин (мозг " + Math.round(d.getBrain()) + "%, настроение " + Math.round(d.getMood()) + ")";
     }
 }

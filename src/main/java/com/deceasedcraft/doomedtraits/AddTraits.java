@@ -23,6 +23,9 @@ public final class AddTraits {
     public static final int COST_SIGN = 1 << 29;
     public static final int COST_SHIFT = 23;
     public static final int COST_BITS = 0x7F800000;
+    /** Бит 22 маски Doomed: у игрока есть «Сосредоточенный». Doomed сам синхронизирует маску на клиент. */
+    public static final int FOCUSED_FLAG = 1 << 22;
+    public static final int OUR_BITS = COST_BITS | FOCUSED_FLAG;
 
     /** Игроки, рядом с которыми (6 блоков) стоит Оптимист: слабая версия бонуса. */
     public static final Set<DoomedData> OPTIMIST_AURA = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
@@ -75,7 +78,8 @@ public final class AddTraits {
 
     /** Маска Doomed с подставленной ценой наших черт. */
     public static int withCost(int mask1, int mask2) {
-        return (mask1 & ~COST_BITS) | encodeCost(mask2);
+        int flag = has(mask2, AddTrait.FOCUSED) ? FOCUSED_FLAG : 0;
+        return (mask1 & ~OUR_BITS) | encodeCost(mask2) | flag;
     }
 
     /** Слабоумие нельзя брать вместе с «Сообразительностью». */

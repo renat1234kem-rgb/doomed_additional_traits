@@ -13,7 +13,7 @@ public abstract class TraitMixin {
 
     @Inject(method = "knownMask", at = @At("RETURN"), cancellable = true, remap = false)
     private static void doomedtraitsadd$knownMask(CallbackInfoReturnable<Integer> cir) {
-        cir.setReturnValue(cir.getReturnValueI() | AddTraits.COST_BITS);
+        cir.setReturnValue(cir.getReturnValueI() | AddTraits.OUR_BITS);
     }
 
     @Inject(method = "balance", at = @At("RETURN"), cancellable = true, remap = false)

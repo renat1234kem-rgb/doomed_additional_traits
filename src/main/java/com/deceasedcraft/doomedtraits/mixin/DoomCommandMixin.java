@@ -26,7 +26,8 @@ public abstract class DoomCommandMixin {
         int draft = Draft.get(sp.getUUID());
         boolean markerOk = ((mask & AddTraits.COST_MARKER) != 0) == (draft != 0);
         boolean costOk = AddTraits.decodeCost(mask) == AddTraits.cost(draft);
-        if (!markerOk || !costOk || AddTraits.conflicts(draft, mask)) {
+        boolean flagOk = ((mask & AddTraits.FOCUSED_FLAG) != 0) == AddTraits.has(draft, com.deceasedcraft.doomedtraits.AddTrait.FOCUSED);
+        if (!markerOk || !costOk || !flagOk || AddTraits.conflicts(draft, mask)) {
             sp.displayClientMessage(Component.literal("Doomed Traits Additions: выбор не совпал, открой меню черт заново."), false);
             cir.setReturnValue(0);
         }

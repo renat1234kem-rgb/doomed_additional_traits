@@ -5,6 +5,7 @@ import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.DoomedDataExt;
 import com.deceasedcraft.doomedtraits.SkillShift;
 import com.deceasedcraft.doomedtraits.server.AnorexiaStart;
+import com.deceasedcraft.doomedtraits.server.MoodEffects;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.Mixin;
@@ -168,10 +169,35 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
         }
     }
 
+    // ---------- временное настроение и жажда убийства ----------
+
+    @ModifyVariable(method = "setMood", at = @At("HEAD"), argsOnly = true, remap = false)
+    private float doomedtraitsadd$tempMood(float mood) {
+        float off = MoodEffects.tempMoodOffset(doomedtraitsadd$self());
+        return off == 0.0F ? mood : Math.max(-100.0F, Math.min(100.0F, mood + off));
+    }
+
+    @Inject(method = "getSystolicBP", at = @At("RETURN"), cancellable = true, remap = false)
+    private void doomedtraitsadd$bloodlustBp(CallbackInfoReturnable<Float> cir) {
+        float bonus = MoodEffects.bloodlustBp(doomedtraitsadd$self());
+        if (bonus != 0.0F) {
+            cir.setReturnValue(cir.getReturnValueF() + bonus);
+        }
+    }
+
+    @Inject(method = "getHeartRate", at = @At("RETURN"), cancellable = true, remap = false)
+    private void doomedtraitsadd$bloodlustHr(CallbackInfoReturnable<Float> cir) {
+        float bonus = MoodEffects.bloodlustHeartRate(doomedtraitsadd$self());
+        if (bonus != 0.0F) {
+            cir.setReturnValue(cir.getReturnValueF() + bonus);
+        }
+    }
+
     // ---------- новое тело после смерти ----------
 
     @Inject(method = "resetVitals", at = @At("TAIL"), remap = false)
     private void doomedtraitsadd$afterResetVitals(CallbackInfo ci) {
+        MoodEffects.forget(doomedtraitsadd$self());
         AnorexiaStart.apply(doomedtraitsadd$self());
     }
 }

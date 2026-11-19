@@ -135,7 +135,7 @@ public final class TraitScreenCategory {
         scrollPerk = 0;
         scrollFlaw = 0;
         TraitSelectScreenAccessor acc = (TraitSelectScreenAccessor) screen;
-        acc.doomedtraitsadd$setMask(acc.doomedtraitsadd$getMask() & ~AddTraits.COST_BITS);
+        acc.doomedtraitsadd$setMask(acc.doomedtraitsadd$getMask() & ~AddTraits.OUR_BITS);
         ModNet.CHANNEL.sendToServer(new C2SDraftPacket(0));
     }
 

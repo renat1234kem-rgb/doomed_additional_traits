@@ -150,8 +150,9 @@ public final class DebugCommands {
 
     /** Ставим наши черты напрямую; цену в маску Doomed не кодируем, чтобы баланс не мешал проверке. */
     private static void applyMask2(ServerPlayer sp, DoomedData d, int mask2) {
-        int base = d.getTraits() & ~AddTraits.COST_BITS;
-        d.setTraits(mask2 == 0 ? base : (base | AddTraits.COST_MARKER));
+        int base = d.getTraits() & ~AddTraits.OUR_BITS;
+        int flag = AddTraits.has(mask2, AddTrait.FOCUSED) ? AddTraits.FOCUSED_FLAG : 0;
+        d.setTraits(mask2 == 0 ? base : (base | AddTraits.COST_MARKER | flag));
         ((DoomedDataExt) (Object) d).doomedtraitsadd$setMask2(mask2);
         d.setTraitsChosen(true);
         DoomedDataUtil.sync(sp);

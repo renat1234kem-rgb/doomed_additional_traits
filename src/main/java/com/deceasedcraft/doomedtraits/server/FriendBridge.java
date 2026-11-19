@@ -166,7 +166,7 @@ public final class FriendBridge {
 
     private static boolean send(ServerPlayer sp, Object def, String text, int durationTicks) throws Exception {
         ResourceLocation id = (ResourceLocation) call(def, "id");
-        String name = (String) call(def, "name");
+        String name = FUR_ID.equals(id.toString()) ? "Пушистик" : (String) call(def, "name");
         DoomedNetwork.CHANNEL.send(
             PacketDistributor.PLAYER.with(() -> sp),
             new S2CImaginaryFriendLinePacket(id, name, "dta_" + System.nanoTime(), text, null, durationTicks)

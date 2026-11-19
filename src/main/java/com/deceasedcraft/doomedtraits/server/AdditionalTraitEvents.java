@@ -134,6 +134,7 @@ public final class AdditionalTraitEvents {
             if (!d.isActive()) {
                 return;
             }
+            MoodEffects.tickSecond(sp, d);
             socialPhobia(sp, d);
             chainSmoker(sp, d);
             optimistAura(sp, d);

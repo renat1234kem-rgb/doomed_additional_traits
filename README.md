@@ -16,3 +16,8 @@
 - `/dta trait list | give <черта|all> | take <черта> | clear`
 - `/dta schizo list | status | fire <событие> | next <секунды>`
 - `/dta smoke` - выкурить сигарету сейчас (нужны сигарета и огонь)
+
+## Конфиги
+- `config/doomed_traits_additions-client.toml`: `foxy_jumpscare = true` заменяет ВСЕ «25-е кадры» на скример Фокси со звуком.
+  Звук `assets/doomed_traits_additions/sounds/foxy_scream.ogg` - синтезированная заглушка; положи на её место настоящий звук скримера (ogg, моно).
+- `config/doomed_traits_additions-common.toml`: `friend_voice = false` отключает озвучку реплик друга Doomed.

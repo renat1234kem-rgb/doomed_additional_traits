@@ -12,7 +12,8 @@
     "FumeExposureHandlerMixin",
     "MoodRefusalHandlerMixin",
     "ImaginaryFriendMixin",
-    "ImaginaryFriendApparitionsMixin"
+    "ImaginaryFriendApparitionsMixin",
+    "MoodRefusalMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",

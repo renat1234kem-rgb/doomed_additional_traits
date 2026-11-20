@@ -72,7 +72,9 @@ public final class ExtraHallucinations {
 
     // искажённый мир
     private static long distortUntil;
-    private static PostChain distortChain;
+    private static final String[] DISTORT_CHAINS = {"distort_a", "distort_b", "distort_c"};
+    private static final int[] DISTORT_ORDER = {0, 1, 2, 1, 0, 2};
+    private static PostChain[] distortChains;
     private static boolean distortFailed;
     private static int chainW = -1;
     private static int chainH = -1;
@@ -177,7 +179,7 @@ public final class ExtraHallucinations {
         }
 
         // искажённый мир: закончился - освободить цепочку
-        if (distortChain != null && now >= distortUntil) {
+        if (distortChains != null && now >= distortUntil) {
             closeChain();
         }
     }
@@ -380,7 +382,7 @@ public final class ExtraHallucinations {
                 if (solid && free) {
                     RemotePlayer p = new RemotePlayer(level, mc.player.getGameProfile());
                     p.moveTo(x + 0.5, y + 1.0, z + 0.5, 0.0F, 0.0F);
-                    level.addEntity(DOPPEL_ID, p);
+                    level.putNonPlayerEntity(DOPPEL_ID, p);
                     doppel = p;
                     doppelUntil = now + duration;
                     lookAtPlayer(mc);
@@ -420,13 +422,17 @@ public final class ExtraHallucinations {
     // ================= искажённый мир =================
 
     private static void closeChain() {
-        if (distortChain != null) {
-            try {
-                distortChain.close();
-            } catch (Throwable ignored) {
-                // ничего
+        if (distortChains != null) {
+            for (PostChain c : distortChains) {
+                try {
+                    if (c != null) {
+                        c.close();
+                    }
+                } catch (Throwable ignored) {
+                    // ничего
+                }
             }
-            distortChain = null;
+            distortChains = null;
             chainW = -1;
             chainH = -1;
         }
@@ -442,22 +448,30 @@ public final class ExtraHallucinations {
         float phase = (now + event.getPartialTick()) / 20.0F;
         if (!distortFailed) {
             try {
-                if (distortChain == null) {
-                    distortChain = new PostChain(mc.getTextureManager(), mc.getResourceManager(), mc.getMainRenderTarget(),
-                        new ResourceLocation(DoomedTraitsAdditions.MOD_ID, "shaders/post/distort.json"));
+                if (distortChains == null) {
+                    PostChain[] made = new PostChain[DISTORT_CHAINS.length];
+                    for (int i = 0; i < made.length; i++) {
+                        made[i] = new PostChain(mc.getTextureManager(), mc.getResourceManager(), mc.getMainRenderTarget(),
+                            new ResourceLocation(DoomedTraitsAdditions.MOD_ID, "shaders/post/" + DISTORT_CHAINS[i] + ".json"));
+                    }
+                    distortChains = made;
+                    chainW = -1;
                 }
                 int w = mc.getWindow().getWidth();
                 int h = mc.getWindow().getHeight();
                 if (w != chainW || h != chainH) {
-                    distortChain.resize(w, h);
+                    for (PostChain c : distortChains) {
+                        c.resize(w, h);
+                    }
                     chainW = w;
                     chainH = h;
                 }
-                distortChain.setUniform("InverseAmount", 0.5F + 0.4F * Mth.sin(phase * 2.2F));
+                // сила инверсии "плывёт": по кругу переключаем три готовые цепочки
+                PostChain active = distortChains[DISTORT_ORDER[(int) ((now / 14) % DISTORT_ORDER.length)]];
                 RenderSystem.disableBlend();
                 RenderSystem.disableDepthTest();
                 RenderSystem.resetTextureMatrix();
-                distortChain.process(event.getPartialTick());
+                active.process(event.getPartialTick());
                 mc.getMainRenderTarget().bindWrite(true);
             } catch (Throwable t) {
                 distortFailed = true;

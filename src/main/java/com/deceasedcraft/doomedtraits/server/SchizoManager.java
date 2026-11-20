@@ -19,6 +19,8 @@ import net.mattlives.doomedmatu.body.DespairHandler;
 import net.mattlives.doomedmatu.body.Ragdoll;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.mattlives.doomedmatu.network.DoomedNetwork;
+import net.mattlives.doomedmatu.network.S2CDeathScreenPacket;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -28,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -51,7 +54,7 @@ public final class SchizoManager {
     private static final int TICKS_PER_MIN = 1200;
 
     // ---- настройки событий ----
-    private static final int GUN_REACTION_TICKS = 40;       // 2 секунды на реакцию
+    private static final int GUN_REACTION_TICKS = 20;       // 1 секунда на реакцию
     private static final int GUN_NETWORK_SLACK_TICKS = 6;
     private static final float PHANTOM_PAIN_LEVEL = 32.0F;  // «заполнить шкалу боли на ~30%»
     private static final float DEPRESSION_MOOD = -50.0F;
@@ -131,6 +134,17 @@ public final class SchizoManager {
         "...они знают, где ты...",
         "...тише..."
     };
+    private static final String[] MEMORY_ERRORS = {
+        "где я?",
+        "кто здесь?",
+        "я же ничего не писал...",
+        "почему так темно",
+        "они уже рядом",
+        "помогите",
+        "это был не я",
+        "я не помню, как сюда попал",
+        "тише, они слушают"
+    };
     private static final String[] BONE_SOUNDS = {"doomedmatu:bonebreak1", "doomedmatu:bonebreak2", "doomedmatu:bonebreak3"};
     private static final BodyPart[] PHANTOM_LIMBS = {
         BodyPart.UPPER_ARM_LEFT, BodyPart.UPPER_ARM_RIGHT, BodyPart.FOREARM_LEFT, BodyPart.FOREARM_RIGHT,
@@ -138,35 +152,46 @@ public final class SchizoManager {
     };
 
     private static final List<Entry> TABLE = List.of(
+        // --- твои исходные 10 (40%) ---
         new Entry("two_steps", 5, SchizoManager::twoSteps),
         new Entry("invert_controls", 4, (sp, d) -> fx(sp, S2CFxPacket.INVERT, 120, 0)),
         new Entry("self_harm_episode", 2, SchizoManager::selfHarm),
-        new Entry("frame_25", 4, (sp, d) -> fx(sp, S2CFxPacket.IMAGE, 3, 0)),
+        new Entry("frame_25", 4, (sp, d) -> fx(sp, S2CFxPacket.IMAGE, 1, 0)),
         new Entry("phantom_sounds", 5, SchizoManager::phantomSounds),
         new Entry("weapon_at_temple", 1, SchizoManager::weaponAtTemple),
         new Entry("sudden_dyspnea", 4, SchizoManager::dyspnea),
         new Entry("fake_vitals", 5, (sp, d) -> fx(sp, S2CFxPacket.FAKE_VITALS, FAKE_VITALS_TICKS, 0)),
         new Entry("waiter_swap", 5, SchizoManager::waiterSwap),
         new Entry("scream", 5, SchizoManager::scream),
-        new Entry("friend_insults", 4, SchizoManager::friendInsults),
-        new Entry("friend_snaps", 5, (sp, d) -> friendLine(sp, d, SNAPS, -3.0F)),
-        new Entry("friend_comforts", 5, (sp, d) -> friendLine(sp, d, COMFORTS, 3.0F)),
-        new Entry("friend_joke", 3, (sp, d) -> friendLine(sp, d, JOKES, 2.0F)),
-        new Entry("calm_voice", 2, (sp, d) -> friendLine(sp, d, CALM, 3.0F)),
-        new Entry("warm_memory", 3, SchizoManager::warmMemory),
-        new Entry("phantom_hit", 4, SchizoManager::phantomHit),
+        // --- твои новые (22%) ---
+        new Entry("forgetfulness", 3, (sp, d) -> fx(sp, S2CFxPacket.FORGET, 200, 0)),
+        new Entry("flicker", 4, (sp, d) -> fx(sp, S2CFxPacket.FLICKER, 100, 0)),
+        new Entry("wrong_mob", 3, SchizoManager::wrongMob),
+        new Entry("doppelganger", 2, (sp, d) -> fx(sp, S2CFxPacket.DOPPELGANGER, 600, 0)),
+        new Entry("distorted_world", 2, (sp, d) -> fx(sp, S2CFxPacket.DISTORT, 200, 0)),
+        new Entry("memory_error", 3, SchizoManager::memoryError),
+        new Entry("muffled_ears", 3, (sp, d) -> fx(sp, S2CFxPacket.MUFFLE, 200, 0)),
+        new Entry("already_dead", 2, SchizoManager::alreadyDead),
+        // --- остальные (38%) ---
+        new Entry("friend_insults", 2, SchizoManager::friendInsults),
+        new Entry("friend_snaps", 2, (sp, d) -> friendLine(sp, d, SNAPS, -3.0F)),
+        new Entry("friend_comforts", 2, (sp, d) -> friendLine(sp, d, COMFORTS, 3.0F)),
+        new Entry("friend_joke", 2, (sp, d) -> friendLine(sp, d, JOKES, 2.0F)),
+        new Entry("calm_voice", 1, (sp, d) -> friendLine(sp, d, CALM, 3.0F)),
+        new Entry("warm_memory", 2, SchizoManager::warmMemory),
+        new Entry("phantom_hit", 2, SchizoManager::phantomHit),
         new Entry("phantom_pain", 2, SchizoManager::phantomPain),
-        new Entry("tunnel_vision", 2, (sp, d) -> fx(sp, S2CFxPacket.VIGNETTE, 100, 0)),
-        new Entry("whispers", 3, SchizoManager::whispers),
-        new Entry("heartbeat_tinnitus", 4, SchizoManager::heartbeat),
-        new Entry("hand_slips", 3, SchizoManager::dropItem),
-        new Entry("head_snap", 4, (sp, d) -> fx(sp, S2CFxPacket.HEAD_SNAP, 0, (sp.getRandom().nextBoolean() ? 1 : -1) * (60 + sp.getRandom().nextInt(80)))),
-        new Entry("depressive_dip", 3, SchizoManager::depressiveDip),
+        new Entry("tunnel_vision", 2, (sp, d) -> fx(sp, S2CFxPacket.VIGNETTE, 300, 0)),
+        new Entry("whispers", 2, SchizoManager::whispers),
+        new Entry("heartbeat_tinnitus", 3, SchizoManager::heartbeat),
+        new Entry("hand_slips", 2, SchizoManager::dropItem),
+        new Entry("head_snap", 2, (sp, d) -> fx(sp, S2CFxPacket.HEAD_SNAP, 0, (sp.getRandom().nextBoolean() ? 1 : -1) * (60 + sp.getRandom().nextInt(80)))),
+        new Entry("depressive_dip", 2, SchizoManager::depressiveDip),
         new Entry("bloodlust_urge", 2, (sp, d) -> MoodEffects.startBloodlust(sp, d)),
-        new Entry("falling_down", 3, SchizoManager::fallingDown),
-        new Entry("followed", 3, SchizoManager::followed),
-        new Entry("radio_coordinates", 3, SchizoManager::radioCoordinates),
-        new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 40, 0))
+        new Entry("falling_down", 2, SchizoManager::fallingDown),
+        new Entry("followed", 2, SchizoManager::followed),
+        new Entry("radio_coordinates", 2, SchizoManager::radioCoordinates),
+        new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 100, 0))
     );
 
     static {
@@ -567,9 +592,43 @@ public final class SchizoManager {
     /** Тёплое воспоминание: +4 к настроению, сообщение и 25-й кадр с закатом. */
     private static boolean warmMemory(ServerPlayer sp, DoomedData d) {
         d.addHappiness(4.0F);
-        fx(sp, S2CFxPacket.IMAGE, 3, 1);
+        fx(sp, S2CFxPacket.IMAGE, 1, 1);
         localSound(sp, "doomedmatu:vocal_gasp_exhale", 0.4F, 0);
         return hint(sp, pick(sp, MEMORIES));
+    }
+
+    /** Не тот моб: ближайший моб в 24 блоках визуально превращается в другого (подмену рисует клиент). */
+    private static boolean wrongMob(ServerPlayer sp, DoomedData d) {
+        if (!(sp.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        AABB box = sp.getBoundingBox().inflate(24.0);
+        List<Mob> mobs = level.getEntitiesOfClass(Mob.class, box, m -> m.isAlive() && sp.hasLineOfSight(m));
+        if (mobs.isEmpty()) {
+            return false;
+        }
+        Mob nearest = mobs.get(0);
+        for (Mob m : mobs) {
+            if (m.distanceToSqr(sp) < nearest.distanceToSqr(sp)) {
+                nearest = m;
+            }
+        }
+        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new S2CFxPacket(S2CFxPacket.WRONG_MOB, 400, nearest.getId()));
+        return true;
+    }
+
+    /** Ошибка памяти: в чате (только у этого игрока) появляется «твоя» реплика, которую ты не писал. */
+    private static boolean memoryError(ServerPlayer sp, DoomedData d) {
+        sp.displayClientMessage(Component.translatable("chat.type.text", sp.getDisplayName(), Component.literal(pick(sp, MEMORY_ERRORS))), false);
+        return true;
+    }
+
+    /** Ты уже умер: поддельный экран смерти Doomed (со звуками) на несколько секунд. */
+    private static boolean alreadyDead(ServerPlayer sp, DoomedData d) {
+        int cause = 1 + sp.getRandom().nextInt(3);
+        DoomedNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp),
+            new S2CDeathScreenPacket(cause, sp.tickCount, List.of(), false));
+        return fx(sp, S2CFxPacket.DEATH_CLOSE, 90, 0);
     }
 
     // ================= отладка (команды /dta) =================

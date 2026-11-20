@@ -24,6 +24,15 @@ public final class S2CFxPacket {
     public static final int BLOODLUST = 10;
     /** Депрессивный провал: тёмно-синее затемнение на duration тиков. */
     public static final int DEPRESSION = 11;
+    public static final int FORGET = 12;
+    public static final int FLICKER = 13;
+    /** arg = id моба, которого «подменяем». */
+    public static final int WRONG_MOB = 14;
+    public static final int DOPPELGANGER = 15;
+    public static final int DISTORT = 16;
+    public static final int MUFFLE = 17;
+    /** Закрыть поддельный экран смерти через duration тиков. */
+    public static final int DEATH_CLOSE = 18;
 
     private final int type;
     private final int duration;

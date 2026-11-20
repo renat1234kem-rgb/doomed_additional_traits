@@ -126,8 +126,7 @@ public final class HallucinationClient {
                 depressionTotal = Math.max(1, duration);
                 depressionUntil = now + depressionTotal;
             }
-            default -> {
-            }
+            default -> ExtraHallucinations.handle(type, duration, arg);
         }
     }
 
@@ -136,7 +135,7 @@ public final class HallucinationClient {
     private static void showImage(Minecraft mc, int duration, int category) {
         if (ClientConfig.foxy()) {
             currentImage = FOXY;
-            imageUntil = now + Math.max(duration, 20);
+            imageUntil = now + Math.max(duration, 10);
             mc.getSoundManager().play(SimpleSoundInstance.forUI(FOXY_SCREAM, 1.0F, 1.0F));
             return;
         }
@@ -340,7 +339,6 @@ public final class HallucinationClient {
             double t = (depressionUntil - now) / (double) depressionTotal;
             double k = Math.min(1.0, Math.min((1.0 - t) * 8.0, t * 4.0));
             gg.fill(0, 0, w, h, ((int) (0x78 * k) << 24) | 0x081028);
-            edges(gg, w, h, k, 0x000008, 0xD0);
         }
         if (now < bloodlustUntil) {
             double ramp = Math.min(1.0, (now - bloodlustStart) / 1800.0);

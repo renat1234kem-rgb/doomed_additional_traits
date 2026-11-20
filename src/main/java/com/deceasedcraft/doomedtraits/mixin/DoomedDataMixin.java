@@ -177,22 +177,6 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
         return off == 0.0F ? mood : Math.max(-100.0F, Math.min(100.0F, mood + off));
     }
 
-    @Inject(method = "getSystolicBP", at = @At("RETURN"), cancellable = true, remap = false)
-    private void doomedtraitsadd$bloodlustBp(CallbackInfoReturnable<Float> cir) {
-        float bonus = MoodEffects.bloodlustBp(doomedtraitsadd$self());
-        if (bonus != 0.0F) {
-            cir.setReturnValue(cir.getReturnValueF() + bonus);
-        }
-    }
-
-    @Inject(method = "getHeartRate", at = @At("RETURN"), cancellable = true, remap = false)
-    private void doomedtraitsadd$bloodlustHr(CallbackInfoReturnable<Float> cir) {
-        float bonus = MoodEffects.bloodlustHeartRate(doomedtraitsadd$self());
-        if (bonus != 0.0F) {
-            cir.setReturnValue(cir.getReturnValueF() + bonus);
-        }
-    }
-
     // ---------- новое тело после смерти ----------
 
     @Inject(method = "resetVitals", at = @At("TAIL"), remap = false)

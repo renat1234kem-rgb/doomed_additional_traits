@@ -3,14 +3,17 @@ package com.deceasedcraft.doomedtraits.client;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.net.S2CFxPacket;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.mattlives.doomedmatu.client.DeathScreenGuard;
 import net.mattlives.doomedmatu.client.screen.DeathScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -45,6 +48,29 @@ import net.minecraftforge.registries.ForgeRegistries;
  */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ExtraHallucinations {
+    /**
+     * Копия игрока. Своя случайная UUID (иначе клиент отвергает сущность как дубликат игрока),
+     * а внешность берём у настоящего игрока.
+     */
+    private static final class Doppel extends RemotePlayer {
+        private final AbstractClientPlayer source;
+
+        Doppel(ClientLevel level, AbstractClientPlayer source) {
+            super(level, new GameProfile(UUID.randomUUID(), source.getGameProfile().getName()));
+            this.source = source;
+        }
+
+        @Override
+        public ResourceLocation getSkinTextureLocation() {
+            return source.getSkinTextureLocation();
+        }
+
+        @Override
+        public String getModelName() {
+            return source.getModelName();
+        }
+    }
+
     private static final RandomSource RNG = RandomSource.create();
     private static final int DOPPEL_ID = -424242;
 
@@ -68,7 +94,7 @@ public final class ExtraHallucinations {
 
     // двойник
     private static long doppelUntil;
-    private static RemotePlayer doppel;
+    private static Doppel doppel;
 
     // искажённый мир
     private static long distortUntil;
@@ -380,7 +406,7 @@ public final class ExtraHallucinations {
                 boolean free = level.getBlockState(ground.above()).getCollisionShape(level, ground.above()).isEmpty()
                     && level.getBlockState(ground.above(2)).getCollisionShape(level, ground.above(2)).isEmpty();
                 if (solid && free) {
-                    RemotePlayer p = new RemotePlayer(level, mc.player.getGameProfile());
+                    Doppel p = new Doppel(level, mc.player);
                     p.moveTo(x + 0.5, y + 1.0, z + 0.5, 0.0F, 0.0F);
                     level.putNonPlayerEntity(DOPPEL_ID, p);
                     doppel = p;
@@ -393,7 +419,7 @@ public final class ExtraHallucinations {
     }
 
     private static void lookAtPlayer(Minecraft mc) {
-        RemotePlayer d = doppel;
+        Doppel d = doppel;
         if (d == null || mc.player == null) {
             return;
         }

@@ -33,18 +33,29 @@ public final class MoodEffects {
         long startTick;
         long endTick;
         float level; // 0..1
+        boolean warned1;
+        boolean warned2;
+        long lastHint;
     }
 
     private static final Map<DoomedData, TempMood> TEMP_MOOD = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<DoomedData, Bloodlust> BLOODLUST = Collections.synchronizedMap(new WeakHashMap<>());
 
     // --- жажда убийства: настройки ---
-    private static final int BLOODLUST_MAX_TICKS = 6 * 60 * 20;
-    private static final float BLOODLUST_RAMP_SECONDS = 90.0F;
-    private static final float BLOODLUST_BP_BONUS = 45.0F;
-    private static final float BLOODLUST_HR_BONUS = 35.0F;
+    /** За сколько секунд эффекты разгоняются до максимума. */
+    private static final float BLOODLUST_RAMP_SECONDS = 240.0F;
+    /** Максимум адреналина (0..100), который держит жажда: заметно ускоряет пульс и давление, но не убивает сама. */
+    private static final float BLOODLUST_ADRENALINE_MAX = 70.0F;
     private static final float BLOODLUST_PAIN_MIN = 4.0F;
     private static final float BLOODLUST_PAIN_MAX = 16.0F;
+    /** Предупреждения (секунды с начала). */
+    private static final int WARN_1_SECONDS = 180;
+    private static final int WARN_2_SECONDS = 270;
+    /** Если игнорировать жажду так долго - начнётся фибрилляция (false = никогда не убивает). */
+    private static final boolean BLOODLUST_LETHAL = true;
+    private static final int LETHAL_SECONDS = 360;
+    /** Максимальная длина эффекта (только визуальная часть на клиенте). */
+    private static final int BLOODLUST_MAX_TICKS = (LETHAL_SECONDS + 20) * 20;
 
     private MoodEffects() {
     }
@@ -86,9 +97,11 @@ public final class MoodEffects {
         Bloodlust b = new Bloodlust();
         b.startTick = now();
         b.endTick = b.startTick + BLOODLUST_MAX_TICKS;
+        b.lastHint = b.startTick;
         BLOODLUST.put(d, b);
         ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new S2CFxPacket(S2CFxPacket.BLOODLUST, BLOODLUST_MAX_TICKS, 1));
-        sp.displayClientMessage(Component.literal("Тебе нужно кого-нибудь убить. Прямо сейчас."), true);
+        sp.displayClientMessage(Component.literal("Тебя накрывает жгучее желание кого-нибудь убить. Игрока, зомби, зверя - неважно. Станет легче, только когда это случится."), false);
+        sp.displayClientMessage(Component.literal("Тебе нужно кого-нибудь убить."), true);
         return true;
     }
 
@@ -110,32 +123,49 @@ public final class MoodEffects {
         TEMP_MOOD.remove(d);
     }
 
-    /** Раз в секунду: растим уровень жажды убийства и подмешиваем лёгкую боль. */
+    /**
+     * Раз в секунду: растим уровень жажды убийства, поддерживаем адреналин (его пульс и давление Doomed считает сам),
+     * слегка поднимаем боль и напоминаем игроку, что происходит. Прямо в пульс и давление мы не лезем.
+     */
     public static void tickSecond(ServerPlayer sp, DoomedData d) {
         Bloodlust b = BLOODLUST.get(d);
         if (b == null) {
             return;
         }
         long t = now();
-        if (t >= b.endTick) {
-            endBloodlust(sp, d, false);
-            return;
-        }
-        b.level = Math.min(1.0F, b.level + 1.0F / BLOODLUST_RAMP_SECONDS);
+        long elapsed = (t - b.startTick) / 20;
+        b.level = Math.min(1.0F, elapsed / BLOODLUST_RAMP_SECONDS);
+
+        d.setAdrenaline(Math.max(d.getAdrenaline(), BLOODLUST_ADRENALINE_MAX * b.level));
         float pain = BLOODLUST_PAIN_MIN + (BLOODLUST_PAIN_MAX - BLOODLUST_PAIN_MIN) * b.level;
         for (BodyPart part : new BodyPart[]{BodyPart.HEAD, BodyPart.THORAX}) {
             d.getLimb(part).setPain(Math.max(d.getLimb(part).getPain(), pain));
         }
-    }
 
-    public static float bloodlustBp(DoomedData d) {
-        Bloodlust b = BLOODLUST.get(d);
-        return b == null ? 0.0F : BLOODLUST_BP_BONUS * b.level;
-    }
-
-    public static float bloodlustHeartRate(DoomedData d) {
-        Bloodlust b = BLOODLUST.get(d);
-        return b == null ? 0.0F : BLOODLUST_HR_BONUS * b.level;
+        // Напоминание: сначала часто (каждые 6 с), потом реже
+        long gap = elapsed < 90 ? 6 : 15;
+        if ((t - b.lastHint) / 20 >= gap) {
+            b.lastHint = t;
+            String text = elapsed < 90 ? "Тебе нужно кого-нибудь убить."
+                : elapsed < WARN_1_SECONDS ? "Сердце бьётся всё сильнее. Нужно кого-нибудь убить."
+                : "Тебе плохо. Убей кого-нибудь, пока не поздно.";
+            sp.displayClientMessage(Component.literal(text), true);
+        }
+        if (!b.warned1 && elapsed >= WARN_1_SECONDS) {
+            b.warned1 = true;
+            sp.displayClientMessage(Component.literal("Сердце колотится всё сильнее. Если не убить кого-нибудь, станет совсем плохо."), false);
+        }
+        if (!b.warned2 && elapsed >= WARN_2_SECONDS) {
+            b.warned2 = true;
+            sp.displayClientMessage(Component.literal("В груди стучит, дышать тяжело. Ещё немного, и сердце не выдержит."), false);
+        }
+        if (elapsed >= LETHAL_SECONDS) {
+            if (BLOODLUST_LETHAL) {
+                d.tryStartFibrillation(true);
+                sp.displayClientMessage(Component.literal("Сердце сбилось с ритма."), false);
+            }
+            endBloodlust(sp, d, false);
+        }
     }
 
     /** Любое убийство (игрок, зомби, животное) снимает жажду. */

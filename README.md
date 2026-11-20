@@ -19,5 +19,5 @@
 
 ## Конфиги
 - `config/doomed_traits_additions-client.toml`: `foxy_jumpscare = true` заменяет ВСЕ «25-е кадры» на скример Фокси со звуком.
-  Звук `assets/doomed_traits_additions/sounds/foxy_scream.ogg` - синтезированная заглушка; положи на её место настоящий звук скримера (ogg, моно).
+  Звук скримера: `assets/doomed_traits_additions/sounds/foxy_scream.ogg` (твой файл).
 - `config/doomed_traits_additions-common.toml`: `friend_voice = false` отключает озвучку реплик друга Doomed.

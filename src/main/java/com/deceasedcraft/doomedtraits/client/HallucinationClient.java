@@ -269,7 +269,7 @@ public final class HallucinationClient {
         }
 
         if (now < bloodlustUntil && now >= nextBloodBeat) {
-            float ramp = Math.min(1.0F, (now - bloodlustStart) / 1800.0F);
+            float ramp = Math.min(1.0F, (now - bloodlustStart) / 4800.0F);
             nextBloodBeat = now + Math.round(34 - 14 * ramp);
             mc.getSoundManager().play(SimpleSoundInstance.forUI(
                 SoundEvent.createVariableRangeEvent(new ResourceLocation("doomedmatu", "heartthump_heavy")),
@@ -299,7 +299,7 @@ public final class HallucinationClient {
         if (now < shakeUntil) {
             amp = 2.2F;
         } else if (now < bloodlustUntil) {
-            amp = 0.5F * Math.min(1.0F, (now - bloodlustStart) / 1800.0F);
+            amp = 0.5F * Math.min(1.0F, (now - bloodlustStart) / 4800.0F);
         }
         if (amp <= 0.0F) {
             return;
@@ -341,7 +341,7 @@ public final class HallucinationClient {
             gg.fill(0, 0, w, h, ((int) (0x78 * k) << 24) | 0x081028);
         }
         if (now < bloodlustUntil) {
-            double ramp = Math.min(1.0, (now - bloodlustStart) / 1800.0);
+            double ramp = Math.min(1.0, (now - bloodlustStart) / 4800.0);
             double pulse = 0.55 + 0.45 * Math.sin(now * (0.25 + 0.2 * ramp));
             edges(gg, w, h, (0.35 + 0.65 * ramp) * pulse, 0x8A0000, 0xA0);
         }

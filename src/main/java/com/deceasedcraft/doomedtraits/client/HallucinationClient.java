@@ -126,8 +126,31 @@ public final class HallucinationClient {
                 depressionTotal = Math.max(1, duration);
                 depressionUntil = now + depressionTotal;
             }
+            case S2CFxPacket.CLEAR_ALL -> {
+                clear(mc);
+                ExtraHallucinations.clear();
+            }
             default -> ExtraHallucinations.handle(type, duration, arg);
         }
+    }
+
+    /** Остановить все эффекты немедленно. */
+    private static void clear(Minecraft mc) {
+        invertUntil = 0;
+        imageUntil = 0;
+        redUntil = 0;
+        vignetteUntil = 0;
+        shakeUntil = 0;
+        vitalsUntil = 0;
+        blackoutUntil = 0;
+        gunUntil = 0;
+        bloodlustUntil = 0;
+        depressionUntil = 0;
+        FAKE.clear();
+        for (Playing p : PLAYING) {
+            mc.getSoundManager().stop(p.inst());
+        }
+        PLAYING.clear();
     }
 
     // ---------- картинки 25-го кадра ----------

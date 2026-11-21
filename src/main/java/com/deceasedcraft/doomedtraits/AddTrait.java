@@ -25,7 +25,10 @@ public enum AddTrait {
     IN_SHAPE("in_shape", 3),
     IRON_STOMACH("iron_stomach", 2),
     OPTIMIST("optimist", 3),
-    FOCUSED("focused", 2);
+    FOCUSED("focused", 2),
+    BLOOD_BATH("blood_bath", 4),
+    // --- недостатки (добавлены позже, поэтому в конце) ---
+    BLIND("blind", -3);
 
     private static final List<AddTrait> PERKS = new ArrayList<>();
     private static final List<AddTrait> FLAWS = new ArrayList<>();

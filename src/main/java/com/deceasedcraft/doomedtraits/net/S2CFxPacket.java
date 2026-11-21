@@ -33,6 +33,8 @@ public final class S2CFxPacket {
     public static final int MUFFLE = 17;
     /** Закрыть поддельный экран смерти через duration тиков. */
     public static final int DEATH_CLOSE = 18;
+    /** Сбросить все наши эффекты (после /doomedheal, респауна и т. п.). */
+    public static final int CLEAR_ALL = 19;
 
     private final int type;
     private final int duration;

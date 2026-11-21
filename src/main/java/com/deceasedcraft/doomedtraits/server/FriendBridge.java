@@ -134,7 +134,10 @@ public final class FriendBridge {
     }
 
     public static void restore(ServerPlayer sp, String previousId) {
-        SWAPPED.remove(sp.getUUID());
+        boolean wasSwapped = SWAPPED.remove(sp.getUUID());
+        if (!wasSwapped) {
+            return;
+        }
         try {
             Object state = states(sp).get(sp.getUUID());
             if (state != null && previousId != null) {

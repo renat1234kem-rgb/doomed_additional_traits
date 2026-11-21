@@ -1,5 +1,4 @@
 {
-  "doomed_traits_additions.category.title": "Doomed traits additions",
   "doomed_traits_additions.category.conflict": "Dementia cannot be combined with Bright.",
   "doomed_traits_additions.fx.gun": "A weapon at your temple! Press SPACE!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Lactose Intolerance",
@@ -46,5 +45,15 @@
   "doomed_traits_additions.trait.optimist.effect": "Mood worsens 30% less, and things that give mood give slightly more. A weaker version also applies to players within 6 blocks.",
   "doomed_traits_additions.trait.focused.title": "Focused",
   "doomed_traits_additions.trait.focused.blurb": "A bad mood does not stop you.",
-  "doomed_traits_additions.trait.focused.effect": "You never refuse to do things (such as picking items up) because of a low mood."
+  "doomed_traits_additions.trait.focused.effect": "You never refuse to do things (such as picking items up) because of a low mood.",
+  "doomed_traits_additions.category.perks": "ADDITIONS: PERKS - cost points",
+  "doomed_traits_additions.category.flaws": "ADDITIONS: FLAWS - give points",
+  "doomed_traits_additions.toggle.vanilla": "Mode: Doomed traits (click: additions)",
+  "doomed_traits_additions.toggle.additions": "Mode: additions (click: Doomed traits)",
+  "doomed_traits_additions.trait.blind.title": "Blind",
+  "doomed_traits_additions.trait.blind.blurb": "The world drowns in fog.",
+  "doomed_traits_additions.trait.blind.effect": "Your view distance shrinks to one chunk (16 blocks). With glasses it is a little longer (about 40 blocks).",
+  "doomed_traits_additions.trait.blood_bath.title": "Blood Bath",
+  "doomed_traits_additions.trait.blood_bath.blurb": "The less blood you have, the fiercer you are.",
+  "doomed_traits_additions.trait.blood_bath.effect": "Doomed speed and attack penalties are 70% weaker. The less blood, the faster and stronger you are. Cardiac arrest does not knock you out (50% consciousness). In last stand your body partly heals (once per 5 minutes)."
 }

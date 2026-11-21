@@ -23,6 +23,7 @@ public final class ModNet {
         int id = 0;
         CHANNEL.registerMessage(id++, C2SDraftPacket.class, C2SDraftPacket::encode, C2SDraftPacket::decode, C2SDraftPacket::handle);
         CHANNEL.registerMessage(id++, S2CFxPacket.class, S2CFxPacket::encode, S2CFxPacket::decode, S2CFxPacket::handle);
+        CHANNEL.registerMessage(id++, S2CMask2Packet.class, S2CMask2Packet::encode, S2CMask2Packet::decode, S2CMask2Packet::handle);
         CHANNEL.registerMessage(id++, C2SGunResultPacket.class, C2SGunResultPacket::encode, C2SGunResultPacket::decode, C2SGunResultPacket::handle);
     }
 }

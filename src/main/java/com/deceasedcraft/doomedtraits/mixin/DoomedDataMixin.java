@@ -112,6 +112,17 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
         }
     }
 
+    // ---------- Кровавая баня: остановка сердца не отключает сознание (остаётся 50%) ----------
+
+    @ModifyVariable(method = "setConsciousness", at = @At("HEAD"), argsOnly = true, remap = false)
+    private float doomedtraitsadd$bloodBathConscious(float value) {
+        DoomedData self = doomedtraitsadd$self();
+        if (value < 50.0F && self.isInCardiacArrest() && AddTraits.active(self, AddTrait.BLOOD_BATH)) {
+            return 50.0F;
+        }
+        return value;
+    }
+
     // ---------- опыт навыков ----------
 
     @ModifyVariable(method = "addIntelligenceXp", at = @At("HEAD"), argsOnly = true, remap = false)

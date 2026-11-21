@@ -13,11 +13,14 @@
     "MoodRefusalHandlerMixin",
     "ImaginaryFriendMixin",
     "ImaginaryFriendApparitionsMixin",
-    "MoodRefusalMixin"
+    "MoodRefusalMixin",
+    "MovementCapabilityHandlerMixin",
+    "DoomedHealCommandMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",
-    "ClientDoomedDataMixin"
+    "ClientDoomedDataMixin",
+    "TraitSelectScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

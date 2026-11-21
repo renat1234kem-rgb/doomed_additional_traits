@@ -1,5 +1,4 @@
 {
-  "doomed_traits_additions.category.title": "Дополнения к чертам Doomed",
   "doomed_traits_additions.category.conflict": "Слабоумие несовместимо с «Сообразительностью».",
   "doomed_traits_additions.fx.gun": "Оружие у виска! Нажми ПРОБЕЛ!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Непереносимость лактозы",
@@ -46,5 +45,15 @@
   "doomed_traits_additions.trait.optimist.effect": "Ухудшение настроения слабее на 30%, а то, что даёт настроение (еда, вещи), даёт чуть больше. В урезанном виде это действует и на игроков рядом (6 блоков).",
   "doomed_traits_additions.trait.focused.title": "Сосредоточенный",
   "doomed_traits_additions.trait.focused.blurb": "Плохое настроение тебе не помеха.",
-  "doomed_traits_additions.trait.focused.effect": "Ты не отказываешься что-то делать (например, подбирать вещи) из-за низкого настроения."
+  "doomed_traits_additions.trait.focused.effect": "Ты не отказываешься что-то делать (например, подбирать вещи) из-за низкого настроения.",
+  "doomed_traits_additions.category.perks": "ДОПОЛНЕНИЯ: ПЕРКИ - стоят очки",
+  "doomed_traits_additions.category.flaws": "ДОПОЛНЕНИЯ: НЕДОСТАТКИ - дают очки",
+  "doomed_traits_additions.toggle.vanilla": "Режим: черты Doomed (нажми: дополнения)",
+  "doomed_traits_additions.toggle.additions": "Режим: дополнения (нажми: черты Doomed)",
+  "doomed_traits_additions.trait.blind.title": "Слепой",
+  "doomed_traits_additions.trait.blind.blurb": "Мир тонет в тумане.",
+  "doomed_traits_additions.trait.blind.effect": "Дальность видимости сжимается до одного чанка (16 блоков). В очках чуть дальше (около 40 блоков).",
+  "doomed_traits_additions.trait.blood_bath.title": "Кровавая баня",
+  "doomed_traits_additions.trait.blood_bath.blurb": "Чем больше крови потеряно, тем яростнее ты.",
+  "doomed_traits_additions.trait.blood_bath.effect": "Штрафы Doomed к скорости и атаке слабее на 70%. Чем меньше крови, тем быстрее и сильнее ты. Остановка сердца не отключает сознание (50%). В last stand тело частично лечится (раз в 5 минут)."
 }

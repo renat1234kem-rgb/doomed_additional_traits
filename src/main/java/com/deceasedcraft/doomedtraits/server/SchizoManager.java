@@ -292,6 +292,13 @@ public final class SchizoManager {
         }
     }
 
+    /** Остановить текущие галлюцинации (отложенные действия, оружие у виска, подмена друга); таймер следующего события остаётся. */
+    public static void clearEffects(ServerPlayer sp) {
+        TASKS.remove(sp.getUUID());
+        GUN_DEADLINE.remove(sp.getUUID());
+        FriendBridge.restore(sp, FriendBridge.FUR_ID);
+    }
+
     public static void forget(UUID id) {
         NEXT.remove(id);
         TASKS.remove(id);

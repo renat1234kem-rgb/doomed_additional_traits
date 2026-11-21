@@ -139,6 +139,27 @@ public final class ExtraHallucinations {
         }
     }
 
+    /** Остановить все эффекты второй волны немедленно. */
+    public static void clear() {
+        Minecraft mc = Minecraft.getInstance();
+        forgetUntil = 0;
+        flickerUntil = 0;
+        wrongDummy = null;
+        wrongTargetId = -1;
+        distortUntil = 0;
+        deathCloseAt = 0;
+        removeDoppel(mc);
+        closeChain();
+        if (muffleUntil != 0) {
+            muffleUntil = 0;
+            restoreSound(mc);
+        }
+        if (mc.screen instanceof DeathScreen && mc.player != null && !mc.player.isDeadOrDying()) {
+            DeathScreenGuard.disarm();
+            mc.setScreen(null);
+        }
+    }
+
     // ================= тик =================
 
     @SubscribeEvent
@@ -224,6 +245,7 @@ public final class ExtraHallucinations {
         wrongDummy = null;
         doppel = null;
         closeChain();
+        ClientTraits.reset();
         forgetUntil = 0;
         flickerUntil = 0;
         distortUntil = 0;
@@ -408,6 +430,7 @@ public final class ExtraHallucinations {
                 if (solid && free) {
                     Doppel p = new Doppel(level, mc.player);
                     p.moveTo(x + 0.5, y + 1.0, z + 0.5, 0.0F, 0.0F);
+                    p.setId(DOPPEL_ID);
                     level.putNonPlayerEntity(DOPPEL_ID, p);
                     doppel = p;
                     doppelUntil = now + duration;
@@ -439,8 +462,11 @@ public final class ExtraHallucinations {
     }
 
     private static void removeDoppel(Minecraft mc) {
-        if (mc.level != null && doppel != null) {
-            mc.level.removeEntity(DOPPEL_ID, Entity.RemovalReason.DISCARDED);
+        if (doppel != null) {
+            if (mc.level != null) {
+                mc.level.removeEntity(doppel.getId(), Entity.RemovalReason.DISCARDED);
+            }
+            doppel.discard();
         }
         doppel = null;
     }

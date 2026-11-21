@@ -32,6 +32,11 @@ public final class AddTraits {
     /** Выставляется на время FumeExposureHandler.tick: испарения химии. */
     public static final ThreadLocal<Boolean> IN_FUMES = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
+    /** Выставляется на время MovementCapabilityHandler.tick: действует ли Кровавая баня на этого игрока. */
+    public static final ThreadLocal<Boolean> BLOOD_BATH_TICK = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    /** Какая доля штрафов Doomed к скорости/атаке остаётся при Кровавой бане. */
+    public static final float BLOOD_BATH_DEBUFF_LEFT = 0.30F;
+
     // Числа черт
     public static final int DEMENTIA_INT_LEVELS = 4;
     public static final float DEMENTIA_XP_MULT = 0.75F;

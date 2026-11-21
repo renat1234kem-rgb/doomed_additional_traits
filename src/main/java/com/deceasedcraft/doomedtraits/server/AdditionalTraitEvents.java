@@ -41,7 +41,7 @@ public final class AdditionalTraitEvents {
 
     // --- социофобия ---
     private static final double SOCIAL_RADIUS = 6.0;
-    private static final float SOCIAL_DRAIN_PER_SECOND = 0.06F;
+    private static final float SOCIAL_DRAIN_PER_SECOND = 0.30F;
     private static final float SOCIAL_MOOD_FLOOR = -45.0F;
 
     // --- заядлый курильщик ---
@@ -136,6 +136,8 @@ public final class AdditionalTraitEvents {
             }
             MoodEffects.tickSecond(sp, d);
             socialPhobia(sp, d);
+            BloodBath.tick(sp, d);
+            TraitSync.tick(sp, d);
             chainSmoker(sp, d);
             optimistAura(sp, d);
         });
@@ -277,5 +279,7 @@ public final class AdditionalTraitEvents {
         SchizoManager.forget(id);
         FriendBridge.forget(id);
         Draft.forget(id);
+        TraitSync.forget(id);
+        BloodBath.forget(id);
     }
 }

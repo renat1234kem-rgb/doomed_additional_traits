@@ -22,10 +22,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Категория «Doomed traits additions» на экране выбора черт Doomed:
- * перки слева, недостатки справа, по 4 строки со скроллом (колесо мыши).
- * Выбор лежит в нашей маске (draft), а её цена кодируется в маску экрана Doomed,
- * поэтому баланс и кнопку подтверждения считает сам Doomed.
+ * Экран выбора черт Doomed с переключателем режимов (кнопка вверху слева):
+ *  - режим «Doomed»: обычный экран;
+ *  - режим «дополнения»: строки Doomed скрыты, на их месте наши черты (перки слева, недостатки справа, скролл колесом),
+ *    а баланс сверху по-прежнему считает Doomed (мы кодируем цену наших черт в его маску).
  */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TraitScreenCategory {
@@ -34,11 +34,16 @@ public final class TraitScreenCategory {
     // Раскладка TraitSelectScreen (Doomed 0.4.7.x)
     private static final int ROW_H = 13;
     private static final int LIST_TOP = 84;
+    private static final int HEADER_Y = 72;
     private static final int DETAIL_H = 58;
     private static final int COL_W = 176;
     private static final int GUTTER = 14;
-    private static final int HEADER_H = 16;
-    private static final int VISIBLE_ROWS = 4;
+
+    // Кнопка переключения режима
+    private static final int BTN_X = 8;
+    private static final int BTN_Y = 8;
+    private static final int BTN_W = 214;
+    private static final int BTN_H = 16;
 
     // Цвета Doomed
     private static final int PERK_ON = -6301280;
@@ -53,11 +58,10 @@ public final class TraitScreenCategory {
     private static final int BLURB = -6643028;
     private static final int EFFECT = -3418925;
     private static final int TRACK = -13487561;
-
-    private static final int TITLE_COLOR = 0xFF8FC8FF;
-    private static final int LINE_COLOR = 0x558FC8FF;
     private static final int WARN_COLOR = 0xFFFF6B6B;
+    private static final int ACCENT = 0xFF8FC8FF;
 
+    private static boolean additions;
     private static Screen current;
     private static int draft;
     private static int scrollPerk;
@@ -67,7 +71,11 @@ public final class TraitScreenCategory {
     private TraitScreenCategory() {
     }
 
-    private record Layout(int perkX, int flawX, int headerY, int rowsTop, int rows) {
+    public static boolean additionsMode() {
+        return additions;
+    }
+
+    private record Layout(int perkX, int flawX, int rowsTop, int rows) {
     }
 
     private static boolean isTraitScreen(Screen screen) {
@@ -78,34 +86,19 @@ public final class TraitScreenCategory {
         return Math.max(131, screen.height - DETAIL_H - 32);
     }
 
-    private static int doomedRows(Screen screen) {
-        int visible = Math.max(3, (detailTop(screen) - LIST_TOP - 8) / ROW_H);
-        int perks = 0;
-        int flaws = 0;
-        for (Trait t : Trait.values()) {
-            if (t.isPerk()) {
-                perks++;
-            } else {
-                flaws++;
-            }
-        }
-        return Math.min(visible, Math.max(perks, flaws));
-    }
-
     private static Layout layout(Screen screen) {
         int perkX = screen.width / 2 - COL_W - GUTTER / 2;
         int flawX = screen.width / 2 + GUTTER / 2;
-        int y = LIST_TOP + doomedRows(screen) * ROW_H + 10;
-        int rowsTop = y + HEADER_H;
-        int rows = Math.min(VISIBLE_ROWS, (detailTop(screen) - 4 - rowsTop) / ROW_H);
-        if (rows < 2) {
-            return null;
-        }
-        return new Layout(perkX, flawX, y, rowsTop, rows);
+        int rows = Math.max(3, (detailTop(screen) - LIST_TOP - 8) / ROW_H);
+        return new Layout(perkX, flawX, LIST_TOP, rows);
     }
 
     private static int maxScroll(List<AddTrait> list, Layout l) {
         return Math.max(0, list.size() - l.rows());
+    }
+
+    private static boolean overButton(double mx, double my) {
+        return mx >= BTN_X && mx <= BTN_X + BTN_W && my >= BTN_Y && my <= BTN_Y + BTN_H;
     }
 
     private static AddTrait rowAt(Layout l, double mx, double my) {
@@ -149,42 +142,45 @@ public final class TraitScreenCategory {
         TraitSelectScreenAccessor acc = (TraitSelectScreenAccessor) screen;
         GuiGraphics gg = event.getGuiGraphics();
         Font font = Minecraft.getInstance().font;
+        int mx = event.getMouseX();
+        int my = event.getMouseY();
         int cx = screen.width / 2;
         int dy = detailTop(screen);
-
         Layout l = layout(screen);
-        if (l == null) {
-            return;
-        }
-        scrollPerk = Math.min(scrollPerk, maxScroll(AddTrait.perks(), l));
-        scrollFlaw = Math.min(scrollFlaw, maxScroll(AddTrait.flaws(), l));
-        AddTrait hovered = rowAt(l, event.getMouseX(), event.getMouseY());
 
-        // Подсказка «Наведите курсор...» убирается, когда курсор на какой-либо черте.
-        // Нижняя полоса закрывает её вариант под панелью описания, верхняя - обычное место Doomed (только для наших черт,
-        // у чужих там рисуется их собственное описание).
-        if (hovered != null || acc.doomedtraitsadd$getHovered() != null) {
-            int x0 = Math.max(0, cx - 260);
-            int x1 = Math.min(screen.width, cx + 260);
-            gg.fill(x0, screen.height - 36, x1, screen.height - 16, OVERLAY);
-            if (hovered != null) {
-                gg.fill(x0, dy + 2, x1, dy + 19, OVERLAY);
+        AddTrait hovered = null;
+        if (additions) {
+            // Прячем строки и заголовки Doomed (двойной слой, чтобы не просвечивали)
+            int x0 = l.perkX() - 8;
+            int x1 = l.flawX() + COL_W + 14;
+            for (int i = 0; i < 2; i++) {
+                gg.fill(x0, HEADER_Y - 6, x1, dy - 2, OVERLAY);
+            }
+            hovered = rowAt(l, mx, my);
+            scrollPerk = Math.min(scrollPerk, maxScroll(AddTrait.perks(), l));
+            scrollFlaw = Math.min(scrollFlaw, maxScroll(AddTrait.flaws(), l));
+            gg.drawString(font, Component.translatable("doomed_traits_additions.category.perks"), l.perkX(), HEADER_Y, PERK_ON, false);
+            gg.drawString(font, Component.translatable("doomed_traits_additions.category.flaws"), l.flawX(), HEADER_Y, FLAW_ON, false);
+            drawColumn(gg, font, AddTrait.perks(), l.perkX(), scrollPerk, l, hovered);
+            drawColumn(gg, font, AddTrait.flaws(), l.flawX(), scrollFlaw, l, hovered);
+            if (System.currentTimeMillis() < warnUntil) {
+                gg.drawString(font, Component.translatable("doomed_traits_additions.category.conflict"),
+                    l.perkX(), l.rowsTop() + l.rows() * ROW_H + 2, WARN_COLOR, false);
             }
         }
 
-        gg.drawString(font, Component.translatable("doomed_traits_additions.category.title"), l.perkX(), l.headerY(), TITLE_COLOR, false);
-        gg.fill(l.perkX(), l.headerY() + 11, l.flawX() + COL_W, l.headerY() + 12, LINE_COLOR);
-
-        drawColumn(gg, font, AddTrait.perks(), l.perkX(), scrollPerk, l, hovered);
-        drawColumn(gg, font, AddTrait.flaws(), l.flawX(), scrollFlaw, l, hovered);
-
-        if (System.currentTimeMillis() < warnUntil) {
-            gg.drawString(font, Component.translatable("doomed_traits_additions.category.conflict"),
-                l.perkX(), l.rowsTop() + l.rows() * ROW_H + 2, WARN_COLOR, false);
+        // Подсказка «Наведите курсор...» убирается, когда курсор на какой-либо черте.
+        if (hovered != null || acc.doomedtraitsadd$getHovered() != null) {
+            int hx0 = Math.max(0, cx - 260);
+            int hx1 = Math.min(screen.width, cx + 260);
+            gg.fill(hx0, screen.height - 36, hx1, screen.height - 16, OVERLAY);
+            if (hovered != null) {
+                gg.fill(hx0, dy + 2, hx1, dy + 19, OVERLAY);
+            }
         }
 
         if (hovered != null) {
-            int dx = screen.width / 2 - COL_W - GUTTER / 2;
+            int dx = l.perkX();
             gg.fill(dx - 3, dy - 4, dx + 366 + 3, dy + 58 - 4, DETAIL_BG);
             gg.drawString(font, Component.translatable(hovered.titleKey()), dx, dy, hovered.isPerk() ? PERK_ON : FLAW_ON, false);
             dy += 11;
@@ -196,6 +192,17 @@ public final class TraitScreenCategory {
                 dy += 10;
             }
         }
+
+        // Кнопка режима
+        boolean over = overButton(mx, my);
+        gg.fill(BTN_X, BTN_Y, BTN_X + BTN_W, BTN_Y + BTN_H, over ? 0xCC2A3A4A : 0xCC141C24);
+        gg.fill(BTN_X, BTN_Y, BTN_X + BTN_W, BTN_Y + 1, ACCENT);
+        gg.fill(BTN_X, BTN_Y + BTN_H - 1, BTN_X + BTN_W, BTN_Y + BTN_H, ACCENT);
+        gg.fill(BTN_X, BTN_Y, BTN_X + 1, BTN_Y + BTN_H, ACCENT);
+        gg.fill(BTN_X + BTN_W - 1, BTN_Y, BTN_X + BTN_W, BTN_Y + BTN_H, ACCENT);
+        gg.drawString(font,
+            Component.translatable(additions ? "doomed_traits_additions.toggle.additions" : "doomed_traits_additions.toggle.vanilla"),
+            BTN_X + 6, BTN_Y + 4, ACCENT, false);
     }
 
     private static void drawColumn(GuiGraphics gg, Font font, List<AddTrait> list, int x, int scroll, Layout l, AddTrait hovered) {
@@ -234,13 +241,10 @@ public final class TraitScreenCategory {
     @SubscribeEvent
     public static void onScroll(ScreenEvent.MouseScrolled.Pre event) {
         Screen screen = event.getScreen();
-        if (!isTraitScreen(screen)) {
+        if (!additions || !isTraitScreen(screen)) {
             return;
         }
         Layout l = layout(screen);
-        if (l == null) {
-            return;
-        }
         double mx = event.getMouseX();
         double my = event.getMouseY();
         if (my < l.rowsTop() || my >= l.rowsTop() + l.rows() * ROW_H) {
@@ -263,10 +267,17 @@ public final class TraitScreenCategory {
             return;
         }
         TraitSelectScreenAccessor acc = (TraitSelectScreenAccessor) screen;
-        int mask = acc.doomedtraitsadd$getMask();
 
-        Layout l = layout(screen);
-        if (l != null) {
+        if (overButton(event.getMouseX(), event.getMouseY())) {
+            additions = !additions;
+            ClientSfx.select();
+            event.setCanceled(true);
+            return;
+        }
+
+        int mask = acc.doomedtraitsadd$getMask();
+        if (additions) {
+            Layout l = layout(screen);
             AddTrait t = rowAt(l, event.getMouseX(), event.getMouseY());
             if (t != null) {
                 int next = draft ^ t.bit();
@@ -280,11 +291,11 @@ public final class TraitScreenCategory {
                     ClientSfx.select();
                 }
                 event.setCanceled(true);
-                return;
             }
+            return;
         }
 
-        // Клик по «Сообразительности» при выбранном Слабоумии: блокируем
+        // Режим Doomed: клик по «Сообразительности» при выбранном Слабоумии блокируем
         if (AddTraits.has(draft, AddTrait.DEMENTIA)) {
             Trait clicked = acc.doomedtraitsadd$traitAt(event.getMouseX(), event.getMouseY());
             if (clicked == Trait.BRIGHT) {

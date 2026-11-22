@@ -10,7 +10,7 @@ import net.mattlives.doomedmatu.capability.DoomedData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Раз в секунду проверяет, изменился ли набор наших черт, и присылает его клиенту. */
+/** Раз в секунду проверяет, изменился ли набор ДЕЙСТВУЮЩИХ наших черт, и присылает его клиенту. */
 public final class TraitSync {
     private static final Map<UUID, Integer> SENT = new ConcurrentHashMap<>();
 
@@ -18,7 +18,12 @@ public final class TraitSync {
     }
 
     public static void tick(ServerPlayer sp, DoomedData d) {
-        int mask2 = AddTraits.mask2(d);
+        int mask2 = 0;
+        for (com.deceasedcraft.doomedtraits.AddTrait t : com.deceasedcraft.doomedtraits.AddTrait.values()) {
+            if (AddTraits.active(d, t)) {
+                mask2 |= t.bit();
+            }
+        }
         Integer last = SENT.get(sp.getUUID());
         if (last == null || last != mask2 || sp.tickCount % 600 == 0) {
             SENT.put(sp.getUUID(), mask2);

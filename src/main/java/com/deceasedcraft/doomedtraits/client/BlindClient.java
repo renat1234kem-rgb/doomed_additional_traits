@@ -2,13 +2,18 @@ package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
+import com.deceasedcraft.doomedtraits.config.ClientConfig;
+import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -19,7 +24,71 @@ public final class BlindClient {
     private static final float BASE_FOG_DISTANCE = 16.0F;   // 1 чанк
     private static final float GLASSES_FOG_DISTANCE = 40.0F;
 
+    // --- Distant Horizons: его дальние участки рисуются мимо ванильного тумана, поэтому на время черты его выключаем ---
+    private static boolean dhDisabled;
+    private static Object dhPrevious;
+    private static boolean dhFailed;
+
     private BlindClient() {
+    }
+
+    private static Object call(Object target, String name, Object... args) throws Exception {
+        for (Method m : target.getClass().getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+                m.setAccessible(true);
+                return m.invoke(target, args);
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static Object dhRenderingValue() throws Exception {
+        Class<?> delayed = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed");
+        Object configs = delayed.getField("configs").get(null);
+        if (configs == null) {
+            return null;
+        }
+        return call(call(configs, "graphics"), "renderingEnabled");
+    }
+
+    private static void setDhRendering(boolean enable) {
+        try {
+            Object value = dhRenderingValue();
+            if (value == null) {
+                return;
+            }
+            if (!enable) {
+                dhPrevious = call(value, "getValue");
+                call(value, "setValue", Boolean.FALSE);
+                dhDisabled = true;
+            } else {
+                call(value, "setValue", dhPrevious == null ? Boolean.TRUE : dhPrevious);
+                dhDisabled = false;
+            }
+        } catch (Throwable t) {
+            dhFailed = true;
+            DoomedTraitsAdditions.LOGGER.warn("Не удалось управлять Distant Horizons (Слепой будет работать только через туман)", t);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || dhFailed || !ModList.get().isLoaded("distanthorizons")) {
+            return;
+        }
+        boolean want = ClientTraits.has(AddTrait.BLIND) && ClientConfig.blindHidesDh();
+        if (want && !dhDisabled) {
+            setDhRendering(false);
+        } else if (!want && dhDisabled) {
+            setDhRendering(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        if (dhDisabled) {
+            setDhRendering(true);
+        }
     }
 
     private static boolean wearsGlasses(Minecraft mc) {

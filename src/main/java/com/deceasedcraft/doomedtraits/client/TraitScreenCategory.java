@@ -148,6 +148,11 @@ public final class TraitScreenCategory {
         int dy = detailTop(screen);
         Layout l = layout(screen);
 
+        // Текст, нарисованный раньше (в т.ч. подсказка Doomed), в GUI может оказаться поверх наших плашек из-за пакетной
+        // отрисовки; поднимаем всё наше по оси Z, чтобы мы гарантированно были сверху.
+        gg.pose().pushPose();
+        gg.pose().translate(0.0F, 0.0F, 400.0F);
+
         AddTrait hovered = null;
         if (additions) {
             // Прячем строки и заголовки Doomed (двойной слой, чтобы не просвечивали)
@@ -203,6 +208,8 @@ public final class TraitScreenCategory {
         gg.drawString(font,
             Component.translatable(additions ? "doomed_traits_additions.toggle.additions" : "doomed_traits_additions.toggle.vanilla"),
             BTN_X + 6, BTN_Y + 4, ACCENT, false);
+
+        gg.pose().popPose();
     }
 
     private static void drawColumn(GuiGraphics gg, Font font, List<AddTrait> list, int x, int scroll, Layout l, AddTrait hovered) {

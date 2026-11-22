@@ -37,6 +37,10 @@ public final class AddTraits {
     /** Какая доля штрафов Doomed к скорости/атаке остаётся при Кровавой бане. */
     public static final float BLOOD_BATH_DEBUFF_LEFT = 0.30F;
 
+    /** Игрок и данные, для которых сейчас идёт ConsciousnessHandler.tick. */
+    public static final ThreadLocal<net.minecraft.server.level.ServerPlayer> CONS_PLAYER = new ThreadLocal<>();
+    public static final ThreadLocal<DoomedData> CONS_DATA = new ThreadLocal<>();
+
     // Числа черт
     public static final int DEMENTIA_INT_LEVELS = 4;
     public static final float DEMENTIA_XP_MULT = 0.75F;

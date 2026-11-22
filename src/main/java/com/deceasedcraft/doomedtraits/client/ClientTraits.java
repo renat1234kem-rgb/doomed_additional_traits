@@ -2,7 +2,6 @@ package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
-import net.mattlives.doomedmatu.client.ClientDoomedData;
 
 /** Наши черты на клиенте (приходят пакетом S2CMask2Packet). */
 public final class ClientTraits {
@@ -12,6 +11,9 @@ public final class ClientTraits {
     }
 
     public static void set(int m) {
+        if (m != mask2) {
+            com.deceasedcraft.doomedtraits.DoomedTraitsAdditions.LOGGER.info("[DTA] active additional traits (client): {}", Integer.toBinaryString(m));
+        }
         mask2 = m;
     }
 
@@ -20,6 +22,6 @@ public final class ClientTraits {
     }
 
     public static boolean has(AddTrait t) {
-        return AddTraits.has(mask2, t) && (ClientDoomedData.getTraits() & AddTraits.COST_MARKER) != 0;
+        return AddTraits.has(mask2, t);
     }
 }

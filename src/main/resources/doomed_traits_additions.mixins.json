@@ -15,7 +15,11 @@
     "ImaginaryFriendApparitionsMixin",
     "MoodRefusalMixin",
     "MovementCapabilityHandlerMixin",
-    "DoomedHealCommandMixin"
+    "DoomedHealCommandMixin",
+    "ConsciousnessHandlerMixin",
+    "DeathHandlerMixin",
+    "BloodHandlerMixin",
+    "CardiovascularHandlerMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",

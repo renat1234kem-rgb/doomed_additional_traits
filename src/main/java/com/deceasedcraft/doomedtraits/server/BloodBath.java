@@ -11,6 +11,7 @@ import net.mattlives.doomedmatu.body.LimbData;
 import net.mattlives.doomedmatu.body.WoundRecord;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.mattlives.doomedmatu.config.DoomedConfig;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -34,6 +35,8 @@ public final class BloodBath {
     private static final double ATTACK_DAMAGE_BONUS = 0.40;
     private static final long LAST_STAND_COOLDOWN_TICKS = 5 * 60 * 20L;
     private static final float BLEED_LEFT = 0.25F; // закрывается 75%
+    /** Сознание, которое держится при одной причине потери сознания. */
+    private static final float BB_CONSCIOUSNESS = 35.0F;
 
     private static final UUID SPEED_ID = UUID.fromString("5d0f3c1a-7a21-4a7e-9b11-0b10d0ba7a01");
     private static final UUID ATTACK_SPEED_ID = UUID.fromString("5d0f3c1a-7a21-4a7e-9b11-0b10d0ba7a02");
@@ -72,6 +75,55 @@ public final class BloodBath {
                 lastStandHeal(sp, d);
             }
         }
+    }
+
+    /**
+     * Сколько независимых причин потери сознания сейчас действует (каждая сама по себе повалила бы обычного игрока).
+     * Пороги совпадают с теми, при которых Doomed опускает сознание ниже ~35.
+     */
+    public static int consciousnessReasons(DoomedData d) {
+        int n = 0;
+        boolean arrest = d.isInCardiacArrest();
+        if (arrest) {
+            n++;
+        }
+        if (d.getSpO2() < 70.0F) {
+            n++;
+        }
+        if (d.getPainShock() > 0.66F || d.getPain() > 95.0F) {
+            n++;
+        }
+        float grace = (float) DoomedConfig.graceFunctionalBlood();
+        float knock = (float) DoomedConfig.knockoutBlood();
+        float slope = 40.0F / Math.max(0.01F, grace - knock);
+        if (20.0F + slope * (d.getBloodVolume() - knock) < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        if (!arrest && d.getSystolicBP() < 60.0F) {
+            n++;
+        }
+        if (d.getBrain() < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        if (100.0F - d.getSedation() < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        if (Math.max(d.getLimb(BodyPart.HEAD).getMuscleHealth() * 1.6F, 20.0F) < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        if (150.0F - d.getSicknessAmount() < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        if (100.0F - d.getRadiationSickness() * 0.7F < BB_CONSCIOUSNESS) {
+            n++;
+        }
+        return n;
+    }
+
+    /** Минимум сознания: 35 при одной причине, дальше -10 за каждую следующую (не ниже 0). -1, если причин нет. */
+    public static float consciousnessFloor(DoomedData d) {
+        int n = consciousnessReasons(d);
+        return n <= 0 ? -1.0F : Math.max(0.0F, BB_CONSCIOUSNESS - 10.0F * (n - 1));
     }
 
     private static boolean hasOurModifiers(ServerPlayer sp) {
@@ -127,8 +179,11 @@ public final class BloodBath {
         }
         d.setSepsis(0.0F);
         d.setSepsisRigor(0.0F);
-        if (d.getSpO2() < 70.0F) {
-            d.setSpO2(70.0F);
+        if (d.getSpO2() < 80.0F) {
+            d.setSpO2(80.0F);
+        }
+        if (d.getRedCellFraction() < 0.70F) {
+            d.setRedCellFraction(0.70F);
         }
         if (d.getBodyTemp() < 30.0F) {
             d.setBodyTemp(31.0F);

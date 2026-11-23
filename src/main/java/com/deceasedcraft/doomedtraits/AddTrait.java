@@ -27,6 +27,7 @@ public enum AddTrait {
     OPTIMIST("optimist", 3),
     FOCUSED("focused", 2),
     BLOOD_BATH("blood_bath", 4),
+    DOCTOR("doctor", 2),
     // --- недостатки (добавлены позже, поэтому в конце) ---
     BLIND("blind", -3);
 

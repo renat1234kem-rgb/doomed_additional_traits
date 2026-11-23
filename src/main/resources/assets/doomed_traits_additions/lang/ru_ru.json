@@ -55,5 +55,9 @@
   "doomed_traits_additions.trait.blind.effect": "Дальность видимости сжимается до одного чанка (16 блоков). В очках чуть дальше (около 40 блоков).",
   "doomed_traits_additions.trait.blood_bath.title": "Кровавая баня",
   "doomed_traits_additions.trait.blood_bath.blurb": "Чем больше крови потеряно, тем яростнее ты.",
-  "doomed_traits_additions.trait.blood_bath.effect": "Штрафы Doomed к скорости и атаке слабее на 70%. Чем меньше крови, тем быстрее и сильнее ты. Остановка сердца не отключает сознание (50%). В last stand тело частично лечится (раз в 5 минут)."
+  "doomed_traits_additions.trait.blood_bath.effect": "Штрафы Doomed к скорости и атаке слабее на 70%. Чем меньше крови, тем быстрее и сильнее ты. Остановка сердца не отключает сознание (50%). В last stand тело частично лечится (раз в 5 минут).",
+  "doomed_traits_additions.patient": "ПАЦИЕНТ: %s",
+  "doomed_traits_additions.trait.doctor.title": "Доктор",
+  "doomed_traits_additions.trait.doctor.blurb": "Чужие раны для тебя как свои.",
+  "doomed_traits_additions.trait.doctor.effect": "ПКМ по другу с лечебным предметом в руке открывает его точную панель здоровья без планшета: лечи и оперируй как со своей. Вверху написан ник пациента."
 }

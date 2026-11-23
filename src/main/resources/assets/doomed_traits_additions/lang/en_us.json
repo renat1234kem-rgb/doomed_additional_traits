@@ -55,5 +55,9 @@
   "doomed_traits_additions.trait.blind.effect": "Your view distance shrinks to one chunk (16 blocks). With glasses it is a little longer (about 40 blocks).",
   "doomed_traits_additions.trait.blood_bath.title": "Blood Bath",
   "doomed_traits_additions.trait.blood_bath.blurb": "The less blood you have, the fiercer you are.",
-  "doomed_traits_additions.trait.blood_bath.effect": "Doomed speed and attack penalties are 70% weaker. The less blood, the faster and stronger you are. Cardiac arrest does not knock you out (50% consciousness). In last stand your body partly heals (once per 5 minutes)."
+  "doomed_traits_additions.trait.blood_bath.effect": "Doomed speed and attack penalties are 70% weaker. The less blood, the faster and stronger you are. Cardiac arrest does not knock you out (50% consciousness). In last stand your body partly heals (once per 5 minutes).",
+  "doomed_traits_additions.patient": "PATIENT: %s",
+  "doomed_traits_additions.trait.doctor.title": "Doctor",
+  "doomed_traits_additions.trait.doctor.blurb": "Other people's wounds are like your own.",
+  "doomed_traits_additions.trait.doctor.effect": "Right-click a friend while holding a medical item to open their exact health panel without a tablet: treat and operate as on your own. The patient's name is shown at the top."
 }

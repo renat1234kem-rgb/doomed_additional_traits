@@ -59,5 +59,8 @@
   "doomed_traits_additions.patient": "ПАЦИЕНТ: %s",
   "doomed_traits_additions.trait.doctor.title": "Доктор",
   "doomed_traits_additions.trait.doctor.blurb": "Чужие раны для тебя как свои.",
-  "doomed_traits_additions.trait.doctor.effect": "ПКМ по другу с лечебным предметом в руке открывает его точную панель здоровья без планшета: лечи и оперируй как со своей. Вверху написан ник пациента."
+  "doomed_traits_additions.trait.doctor.effect": "ПКМ по другу с лечебным предметом в руке открывает его точную панель здоровья без планшета: лечи и оперируй как со своей. Вверху написан ник пациента.",
+  "doomed_traits_additions.pet.title": "Погладить друга",
+  "doomed_traits_additions.pet.hint": "Зажми ЛКМ и води рукой по голове",
+  "doomed_traits_additions.pet.done": "Мур-р..."
 }

@@ -19,7 +19,9 @@
     "ConsciousnessHandlerMixin",
     "DeathHandlerMixin",
     "BloodHandlerMixin",
-    "CardiovascularHandlerMixin"
+    "CardiovascularHandlerMixin",
+    "DoomedNetworkMixin",
+    "CoopMedicalMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",

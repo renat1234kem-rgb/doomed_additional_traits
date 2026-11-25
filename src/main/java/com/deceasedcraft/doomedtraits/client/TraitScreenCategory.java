@@ -159,7 +159,7 @@ public final class TraitScreenCategory {
             int x0 = l.perkX() - 8;
             int x1 = l.flawX() + COL_W + 14;
             for (int i = 0; i < 2; i++) {
-                gg.fill(x0, HEADER_Y - 6, x1, dy - 2, OVERLAY);
+                gg.fill(x0, HEADER_Y - 2, x1, dy - 2, OVERLAY);
             }
             hovered = rowAt(l, mx, my);
             scrollPerk = Math.min(scrollPerk, maxScroll(AddTrait.perks(), l));

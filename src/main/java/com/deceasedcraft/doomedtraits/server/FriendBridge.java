@@ -186,6 +186,28 @@ public final class FriendBridge {
         return true;
     }
 
+    /** Где сейчас стоит тело друга игрока (его «воплощение»); null, если его нет. Читаем закрытую карту сцен Doomed. */
+    @SuppressWarnings("unchecked")
+    public static net.minecraft.world.phys.Vec3 scenePosition(ServerPlayer sp) {
+        try {
+            Field f = cls(sp, "ImaginaryFriendApparitions").getDeclaredField("scenes");
+            f.setAccessible(true);
+            Object scene = ((Map<UUID, Object>) f.get(null)).get(sp.getUUID());
+            if (scene == null) {
+                return null;
+            }
+            long expires = (Long) call(scene, "expires");
+            Object dim = call(scene, "dimension");
+            if (expires <= sp.server.overworld().getGameTime() || !sp.level().dimension().equals(dim)) {
+                return null;
+            }
+            return (net.minecraft.world.phys.Vec3) call(scene, "position");
+        } catch (Throwable t) {
+            warn(t);
+            return null;
+        }
+    }
+
     private static void warn(Throwable t) {
         if (!warned) {
             warned = true;

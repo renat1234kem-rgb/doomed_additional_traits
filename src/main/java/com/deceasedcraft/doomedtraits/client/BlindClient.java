@@ -29,7 +29,61 @@ public final class BlindClient {
     private static Object dhPrevious;
     private static boolean dhFailed;
 
+    // --- Oculus / Iris: шейдеры заменяют туман, поэтому на время черты выключаем их через API ---
+    private static boolean shadersOff;
+    private static boolean shadersPrevious = true;
+    private static boolean shadersFailed;
+
     private BlindClient() {
+    }
+
+    private static Object irisApi() throws Exception {
+        for (String name : new String[]{"net.irisshaders.iris.api.v0.IrisApi", "net.coderbot.iris.api.v0.IrisApi"}) {
+            try {
+                return Class.forName(name).getMethod("getInstance").invoke(null);
+            } catch (ClassNotFoundException ignored) {
+                // пробуем следующий вариант
+            }
+        }
+        return null;
+    }
+
+    private static void setShaders(boolean enable) {
+        try {
+            Object api = irisApi();
+            if (api == null) {
+                shadersFailed = true;
+                return;
+            }
+            Object config = call(api, "getConfig");
+            if (!enable) {
+                if (!(Boolean) call(api, "isShaderPackInUse")) {
+                    return;
+                }
+                shadersPrevious = (Boolean) call(config, "areShadersEnabled");
+                call(config, "setShadersEnabledAndApply", Boolean.FALSE);
+                shadersOff = true;
+            } else {
+                call(config, "setShadersEnabledAndApply", shadersPrevious);
+                shadersOff = false;
+            }
+        } catch (Throwable t) {
+            shadersFailed = true;
+            DoomedTraitsAdditions.LOGGER.warn("Не удалось управлять шейдерами Oculus/Iris (Слепой с шейдерами работать не будет)", t);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onShaderTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || shadersFailed) {
+            return;
+        }
+        boolean want = ClientTraits.has(AddTrait.BLIND) && ClientConfig.blindDisablesShaders();
+        if (want && !shadersOff) {
+            setShaders(false);
+        } else if (!want && shadersOff) {
+            setShaders(true);
+        }
     }
 
     private static Object call(Object target, String name, Object... args) throws Exception {
@@ -88,6 +142,9 @@ public final class BlindClient {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         if (dhDisabled) {
             setDhRendering(true);
+        }
+        if (shadersOff) {
+            setShaders(true);
         }
     }
 

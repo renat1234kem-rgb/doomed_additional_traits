@@ -3,7 +3,6 @@ package com.deceasedcraft.doomedtraits.server;
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
-import net.mattlives.doomedmatu.body.CoopMedical;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
 import net.mattlives.doomedmatu.entity.RagdollPuppet;
@@ -31,16 +30,16 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * Доктор: ПКМ по другому игроку с лечебным предметом в руке открывает его точную панель здоровья
- * (ту же, что даёт диагностический планшет Doomed), но без планшета. Дальше можно лечить и оперировать
- * тем же способом, что и после скана планшетом.
+ * Доктор: ПКМ по другому игроку с лечебным предметом в руке открывает у доктора обычную панель здоровья Doomed,
+ * но с данными пациента (см. DoctorView). Планшет не нужен.
  */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DoctorTrait {
-    private static final ResourceLocation TABLET_ID = new ResourceLocation("doomedmatu", "diagnostic_tablet");
     private static final String[] MEDICAL_WORDS = {
         "bandage", "dressing", "splint", "tourniquet", "syringe", "antibiotic", "painkiller", "pill", "suture", "gauze",
-        "medkit", "aed", "defib", "revivol", "morphine", "fentanyl", "charcoal", "bloodbag", "blood_bag", "ointment"
+        "medkit", "aed", "defib", "revivol", "morphine", "fentanyl", "charcoal", "bloodbag", "blood_bag", "ointment",
+        "stapler", "staple", "scalpel", "forceps", "clamp", "needle", "thread", "stitch", "hemostat", "tweezers", "probe",
+        "drain", "cast", "brace", "saline", "plasma", "iv_", "inhaler", "nocifen", "antiseptic", "alcohol", "iodine"
     };
 
     private DoctorTrait() {
@@ -89,19 +88,11 @@ public final class DoctorTrait {
         if (d == null || !d.isActive() || !AddTraits.active(d, AddTrait.DOCTOR) || !isMedical(doctor.getMainHandItem())) {
             return;
         }
-        Item tabletItem = ForgeRegistries.ITEMS.getValue(TABLET_ID);
-        if (tabletItem == null) {
+        if (d.isDowned() || patient.level() != doctor.level() || doctor.distanceToSqr(patient) > 36.0) {
             return;
         }
-        // Скан Doomed требует планшет в руке: на время вызова подставляем свежий планшет и возвращаем предмет на место.
-        ItemStack real = doctor.getMainHandItem();
-        doctor.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(tabletItem));
-        boolean ok;
-        try {
-            ok = CoopMedical.tryWitnessScan(doctor, patient, InteractionHand.MAIN_HAND);
-        } finally {
-            doctor.setItemInHand(InteractionHand.MAIN_HAND, real);
-        }
+        DoctorView.begin(doctor, patient);
+        boolean ok = true;
         if (ok) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);

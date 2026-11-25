@@ -498,6 +498,7 @@ public final class SchizoManager {
         if (!FriendBridge.say(sp, pick(sp, INSULTS), 100)) {
             return false;
         }
+        PettingManager.offend(sp);
         later(sp, 260, p -> FriendBridge.say(p, pick(p, INSULTS), 100));
         later(sp, 560, p -> FriendBridge.say(p, pick(p, INSULTS), 100));
         d.addHappiness(-2.0F);
@@ -507,6 +508,9 @@ public final class SchizoManager {
     private static boolean friendLine(ServerPlayer sp, DoomedData d, String[] lines, float mood) {
         if (!FriendBridge.say(sp, pick(sp, lines), 100)) {
             return false;
+        }
+        if (mood < 0.0F) {
+            PettingManager.offend(sp);
         }
         d.addHappiness(mood);
         return true;

@@ -59,5 +59,8 @@
   "doomed_traits_additions.patient": "PATIENT: %s",
   "doomed_traits_additions.trait.doctor.title": "Doctor",
   "doomed_traits_additions.trait.doctor.blurb": "Other people's wounds are like your own.",
-  "doomed_traits_additions.trait.doctor.effect": "Right-click a friend while holding a medical item to open their exact health panel without a tablet: treat and operate as on your own. The patient's name is shown at the top."
+  "doomed_traits_additions.trait.doctor.effect": "Right-click a friend while holding a medical item to open their exact health panel without a tablet: treat and operate as on your own. The patient's name is shown at the top.",
+  "doomed_traits_additions.pet.title": "Pet your friend",
+  "doomed_traits_additions.pet.hint": "Hold LMB and stroke the head",
+  "doomed_traits_additions.pet.done": "Purr..."
 }

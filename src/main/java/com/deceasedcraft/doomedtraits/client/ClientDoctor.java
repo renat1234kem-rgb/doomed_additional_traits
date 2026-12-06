@@ -62,8 +62,9 @@ public final class ClientDoctor {
         Minecraft mc = Minecraft.getInstance();
         gg.pose().pushPose();
         gg.pose().translate(0.0F, 0.0F, 400.0F);
-        int w = screen.width;
-        int h = screen.height;
+        // У панели Doomed своя «виртуальная» ширина экрана, поэтому рамку считаем по размерам окна
+        int w = mc.getWindow().getGuiScaledWidth();
+        int h = mc.getWindow().getGuiScaledHeight();
         int c = 0xFF4FD08A;
         gg.fill(0, 0, w, 2, c);
         gg.fill(0, h - 2, w, h, c);

@@ -73,6 +73,53 @@ public final class BlindClient {
         }
     }
 
+    // --- шейдеры включены: вместо тумана уменьшаем дальность прорисовки ---
+    private static boolean renderReduced;
+    private static int renderPrevious = -1;
+    private static boolean shadersInUse;
+    private static int shaderCheckTick;
+
+    private static boolean detectShaders() {
+        try {
+            Object api = irisApi();
+            return api != null && (Boolean) call(api, "isShaderPackInUse");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderDistanceTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        boolean blind = mc.player != null && ClientTraits.has(AddTrait.BLIND) && ClientConfig.blindReducesRenderDistance();
+        if (++shaderCheckTick >= 20) {
+            shaderCheckTick = 0;
+            shadersInUse = blind && detectShaders();
+        }
+        if (blind && shadersInUse) {
+            int target = wearsGlasses(mc) ? 3 : 2;
+            if (!renderReduced) {
+                renderPrevious = mc.options.renderDistance().get();
+                renderReduced = true;
+            }
+            if (mc.options.renderDistance().get() != target) {
+                mc.options.renderDistance().set(target);
+            }
+        } else if (renderReduced) {
+            restoreRenderDistance(mc);
+        }
+    }
+
+    private static void restoreRenderDistance(Minecraft mc) {
+        renderReduced = false;
+        if (renderPrevious > 0 && mc.options.renderDistance().get() != renderPrevious) {
+            mc.options.renderDistance().set(renderPrevious);
+        }
+    }
+
     @SubscribeEvent
     public static void onShaderTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || shadersFailed) {
@@ -145,6 +192,9 @@ public final class BlindClient {
         }
         if (shadersOff) {
             setShaders(true);
+        }
+        if (renderReduced) {
+            restoreRenderDistance(Minecraft.getInstance());
         }
     }
 

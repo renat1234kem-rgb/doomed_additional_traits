@@ -127,6 +127,7 @@ public final class AdditionalTraitEvents {
             return;
         }
         SchizoManager.tick(sp);
+        PettingManager.projectileTick(sp);
         DoomedDataUtil.get(sp).ifPresent(dd -> DoctorView.tick(sp, dd));
         if (sp.tickCount % 20 != 0 || !sp.isAlive() || sp.isSpectator()) {
             return;

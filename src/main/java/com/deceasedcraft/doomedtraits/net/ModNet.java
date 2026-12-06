@@ -29,6 +29,7 @@ public final class ModNet {
         CHANNEL.registerMessage(id++, C2SPetFriendPacket.class, C2SPetFriendPacket::encode, C2SPetFriendPacket::decode, C2SPetFriendPacket::handle);
         CHANNEL.registerMessage(id++, S2CPetStartPacket.class, S2CPetStartPacket::encode, S2CPetStartPacket::decode, S2CPetStartPacket::handle);
         CHANNEL.registerMessage(id++, C2SPetResultPacket.class, C2SPetResultPacket::encode, C2SPetResultPacket::decode, C2SPetResultPacket::handle);
+        CHANNEL.registerMessage(id++, C2SHitFriendPacket.class, C2SHitFriendPacket::encode, C2SHitFriendPacket::decode, C2SHitFriendPacket::handle);
         CHANNEL.registerMessage(id++, C2SGunResultPacket.class, C2SGunResultPacket::encode, C2SGunResultPacket::decode, C2SGunResultPacket::handle);
     }
 }

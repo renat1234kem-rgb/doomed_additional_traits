@@ -21,6 +21,7 @@ public final class FriendBridge {
     public static final String WAITER_ID = "doomedmatu:the_one_who_waits";
     private static final String BODY = "net.mattlives.doomedmatu.body.";
     private static boolean warned;
+    private static Field scenesField;
 
     private FriendBridge() {
     }
@@ -55,8 +56,13 @@ public final class FriendBridge {
         return f;
     }
 
-    /** Реплика текущего друга игрока. */
+    /** Реплика текущего друга игрока (с телом в мире). */
     public static boolean say(ServerPlayer sp, String text, int durationTicks) {
+        return say(sp, text, durationTicks, true);
+    }
+
+    /** Реплика друга; showBody = false: только текст, без появления его тела (например, когда его только что прогнали). */
+    public static boolean say(ServerPlayer sp, String text, int durationTicks, boolean showBody) {
         try {
             Object state = states(sp).get(sp.getUUID());
             if (state == null) {
@@ -64,7 +70,7 @@ public final class FriendBridge {
             }
             ResourceLocation id = ResourceLocation.tryParse((String) friendField(state).get(state));
             Object def = id == null ? null : friends(sp).get(id);
-            return def != null && send(sp, def, text, durationTicks);
+            return def != null && send(sp, def, text, durationTicks, showBody);
         } catch (Throwable t) {
             warn(t);
             return false;
@@ -122,7 +128,7 @@ public final class FriendBridge {
             f.set(state, WAITER_ID);
             SWAPPED.add(sp.getUUID());
             try {
-                send(sp, def, text, durationTicks);
+                send(sp, def, text, durationTicks, true);
             } catch (Throwable t) {
                 warn(t);
             }
@@ -167,7 +173,7 @@ public final class FriendBridge {
         return texts.isEmpty() ? null : texts.get(sp.getRandom().nextInt(texts.size()));
     }
 
-    private static boolean send(ServerPlayer sp, Object def, String text, int durationTicks) throws Exception {
+    private static boolean send(ServerPlayer sp, Object def, String text, int durationTicks, boolean showBody) throws Exception {
         ResourceLocation id = (ResourceLocation) call(def, "id");
         String name = FUR_ID.equals(id.toString()) ? "Пушистик" : (String) call(def, "name");
         DoomedNetwork.CHANNEL.send(
@@ -175,7 +181,7 @@ public final class FriendBridge {
             new S2CImaginaryFriendLinePacket(id, name, "dta_" + System.nanoTime(), text, null, durationTicks)
         );
         Object appearance = call(def, "appearance");
-        if (appearance == null) {
+        if (!showBody || appearance == null) {
             return true; // у друга нет тела (например, «Тот, кто ждёт»): только голос и текст
         }
         Method show = cls(sp, "ImaginaryFriendApparitions").getDeclaredMethod(
@@ -186,13 +192,27 @@ public final class FriendBridge {
         return true;
     }
 
+    /** Прогнать друга: его тело исчезает (потом Doomed может показать его снова). */
+    public static void dismiss(ServerPlayer sp) {
+        try {
+            Method m = cls(sp, "ImaginaryFriendApparitions").getDeclaredMethod("hide", net.minecraft.server.MinecraftServer.class, UUID.class);
+            m.setAccessible(true);
+            m.invoke(null, sp.server, sp.getUUID());
+        } catch (Throwable t) {
+            warn(t);
+        }
+    }
+
     /** Где сейчас стоит тело друга игрока (его «воплощение»); null, если его нет. Читаем закрытую карту сцен Doomed. */
     @SuppressWarnings("unchecked")
     public static net.minecraft.world.phys.Vec3 scenePosition(ServerPlayer sp) {
         try {
-            Field f = cls(sp, "ImaginaryFriendApparitions").getDeclaredField("scenes");
-            f.setAccessible(true);
-            Object scene = ((Map<UUID, Object>) f.get(null)).get(sp.getUUID());
+            if (scenesField == null) {
+                Field f = cls(sp, "ImaginaryFriendApparitions").getDeclaredField("scenes");
+                f.setAccessible(true);
+                scenesField = f;
+            }
+            Object scene = ((Map<UUID, Object>) scenesField.get(null)).get(sp.getUUID());
             if (scene == null) {
                 return null;
             }

@@ -67,6 +67,7 @@ public final class TraitScreenCategory {
     private static int scrollPerk;
     private static int scrollFlaw;
     private static long warnUntil;
+    private static Component warnText = Component.empty();
 
     private TraitScreenCategory() {
     }
@@ -168,10 +169,10 @@ public final class TraitScreenCategory {
             gg.drawString(font, Component.translatable("doomed_traits_additions.category.flaws"), l.flawX(), HEADER_Y, FLAW_ON, false);
             drawColumn(gg, font, AddTrait.perks(), l.perkX(), scrollPerk, l, hovered);
             drawColumn(gg, font, AddTrait.flaws(), l.flawX(), scrollFlaw, l, hovered);
-            if (System.currentTimeMillis() < warnUntil) {
-                gg.drawString(font, Component.translatable("doomed_traits_additions.category.conflict"),
-                    l.perkX(), l.rowsTop() + l.rows() * ROW_H + 2, WARN_COLOR, false);
-            }
+        }
+        // Предупреждение о несовместимых чертах: в обоих режимах (раньше в режиме Doomed клик молча не срабатывал)
+        if (System.currentTimeMillis() < warnUntil) {
+            gg.drawString(font, warnText, l.perkX(), l.rowsTop() + l.rows() * ROW_H + 2, WARN_COLOR, false);
         }
 
         // Подсказка «Наведите курсор...» убирается, когда курсор на какой-либо черте.
@@ -288,8 +289,9 @@ public final class TraitScreenCategory {
             AddTrait t = rowAt(l, event.getMouseX(), event.getMouseY());
             if (t != null) {
                 int next = draft ^ t.bit();
-                if (AddTraits.conflicts(next, mask)) {
-                    warn();
+                Component conflict = AddTraits.conflict(next, mask);
+                if (conflict != null) {
+                    warn(conflict);
                 } else {
                     draft = next;
                     acc.doomedtraitsadd$setMask(AddTraits.withCost(mask, draft));
@@ -302,17 +304,19 @@ public final class TraitScreenCategory {
             return;
         }
 
-        // Режим Doomed: клик по «Сообразительности» при выбранном Слабоумии блокируем
-        if (AddTraits.has(draft, AddTrait.DEMENTIA)) {
-            Trait clicked = acc.doomedtraitsadd$traitAt(event.getMouseX(), event.getMouseY());
-            if (clicked == Trait.BRIGHT) {
-                warn();
+        // Режим Doomed: нельзя включить черту Doomed, несовместимую с уже выбранными нашими
+        Trait clicked = acc.doomedtraitsadd$traitAt(event.getMouseX(), event.getMouseY());
+        if (clicked != null && (mask & clicked.bit()) == 0) {
+            Component conflict = AddTraits.conflict(draft, mask | clicked.bit());
+            if (conflict != null) {
+                warn(conflict);
                 event.setCanceled(true);
             }
         }
     }
 
-    private static void warn() {
+    private static void warn(Component text) {
+        warnText = text;
         warnUntil = System.currentTimeMillis() + 2500L;
     }
 }

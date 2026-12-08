@@ -3,6 +3,7 @@ package com.deceasedcraft.doomedtraits.server;
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
+import net.mattlives.doomedmatu.body.TreatmentService;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
 import net.mattlives.doomedmatu.entity.RagdollPuppet;
@@ -12,11 +13,14 @@ import net.mattlives.doomedmatu.item.BloodBagItem;
 import net.mattlives.doomedmatu.item.DefibrillatorItem;
 import net.mattlives.doomedmatu.item.DressingItem;
 import net.mattlives.doomedmatu.item.FluidSyringeItem;
+import net.mattlives.doomedmatu.item.LimbMedItem;
 import net.mattlives.doomedmatu.item.MedDrinkItem;
+import net.mattlives.doomedmatu.item.ProstheticItem;
 import net.mattlives.doomedmatu.item.RevivolItem;
 import net.mattlives.doomedmatu.item.SplintItem;
 import net.mattlives.doomedmatu.item.SyringeItem;
-import net.minecraft.resources.ResourceLocation;
+import net.mattlives.doomedmatu.item.TransplantOrganItem;
+import net.mattlives.doomedmatu.registry.DoomedItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -27,7 +31,6 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Доктор: ПКМ по другому игроку с лечебным предметом в руке открывает у доктора обычную панель здоровья Doomed,
@@ -35,38 +38,22 @@ import net.minecraftforge.registries.ForgeRegistries;
  */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DoctorTrait {
-    private static final String[] MEDICAL_WORDS = {
-        "bandage", "dressing", "splint", "tourniquet", "syringe", "antibiotic", "painkiller", "pill", "suture", "gauze",
-        "medkit", "aed", "defib", "revivol", "morphine", "fentanyl", "charcoal", "bloodbag", "blood_bag", "ointment",
-        "stapler", "staple", "scalpel", "forceps", "clamp", "needle", "thread", "stitch", "hemostat", "tweezers", "probe",
-        "drain", "cast", "brace", "saline", "plasma", "iv_", "inhaler", "nocifen", "antiseptic", "alcohol", "iodine"
-    };
-
     private DoctorTrait() {
     }
 
-    /** Лечебный предмет: медицинские классы Doomed либо подходящее слово в id предмета Doomed. */
+    /** Лечебный предмет: ровно то, с чем Doomed умеет работать при лечении другого игрока (без угадывания по названию). */
     public static boolean isMedical(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
         Item i = stack.getItem();
-        if (i instanceof AedItem || i instanceof AntibioticItem || i instanceof BloodBagItem || i instanceof DefibrillatorItem
+        return i instanceof AedItem || i instanceof AntibioticItem || i instanceof BloodBagItem || i instanceof DefibrillatorItem
             || i instanceof DressingItem || i instanceof FluidSyringeItem || i instanceof MedDrinkItem || i instanceof RevivolItem
-            || i instanceof SplintItem || i instanceof SyringeItem) {
-            return true;
-        }
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(i);
-        if (key == null || !key.getNamespace().equals("doomedmatu")) {
-            return false;
-        }
-        String path = key.getPath();
-        for (String w : MEDICAL_WORDS) {
-            if (path.contains(w)) {
-                return true;
-            }
-        }
-        return false;
+            || i instanceof SplintItem || i instanceof SyringeItem || i instanceof LimbMedItem || i instanceof ProstheticItem
+            || i instanceof TransplantOrganItem
+            || stack.is(DoomedItems.TWEEZERS.get()) || stack.is(DoomedItems.WRENCH.get()) || stack.is(DoomedItems.TOURNIQUET.get())
+            || stack.is(DoomedItems.SALINE.get()) || stack.is(DoomedItems.CHEST_DRAIN.get()) || stack.is(DoomedItems.SAW.get())
+            || TreatmentService.isDisinfectingSupply(stack) || stack.is(TreatmentService.CAUTERIZING_FLAMES);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -85,17 +72,14 @@ public final class DoctorTrait {
             return;
         }
         DoomedData d = DoomedDataUtil.get(doctor).orElse(null);
-        if (d == null || !d.isActive() || !AddTraits.active(d, AddTrait.DOCTOR) || !isMedical(doctor.getMainHandItem())) {
+        if (d == null || !d.isActive() || d.isDowned() || !AddTraits.active(d, AddTrait.DOCTOR) || !isMedical(doctor.getMainHandItem())) {
             return;
         }
-        if (d.isDowned() || patient.level() != doctor.level() || doctor.distanceToSqr(patient) > 36.0) {
+        if (patient.level() != doctor.level() || doctor.distanceToSqr(patient) > 36.0) {
             return;
         }
         DoctorView.begin(doctor, patient);
-        boolean ok = true;
-        if (ok) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.SUCCESS);
-        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
     }
 }

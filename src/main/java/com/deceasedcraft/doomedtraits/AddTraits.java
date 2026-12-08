@@ -1,12 +1,16 @@
 package com.deceasedcraft.doomedtraits;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.mattlives.doomedmatu.body.DoomedMode;
 import net.mattlives.doomedmatu.body.Trait;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.config.DoomedConfig;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Хранение наших черт.
@@ -38,7 +42,7 @@ public final class AddTraits {
     public static final float BLOOD_BATH_DEBUFF_LEFT = 0.30F;
 
     /** Игрок и данные, для которых сейчас идёт ConsciousnessHandler.tick. */
-    public static final ThreadLocal<net.minecraft.server.level.ServerPlayer> CONS_PLAYER = new ThreadLocal<>();
+    public static final ThreadLocal<ServerPlayer> CONS_PLAYER = new ThreadLocal<>();
     public static final ThreadLocal<DoomedData> CONS_DATA = new ThreadLocal<>();
 
     // Числа черт
@@ -91,9 +95,38 @@ public final class AddTraits {
         return (mask1 & ~OUR_BITS) | encodeCost(mask2) | flag;
     }
 
-    /** Слабоумие нельзя брать вместе с «Сообразительностью». */
+    private record Pair(AddTrait a, AddTrait b) {
+    }
+
+    /** Наши черты, которые нельзя брать вместе (противоречат друг другу). */
+    private static final List<Pair> EXCLUSIVE = List.of(
+        new Pair(AddTrait.GENIUS, AddTrait.DEMENTIA),
+        new Pair(AddTrait.IN_SHAPE, AddTrait.ANOREXIA),
+        new Pair(AddTrait.VEGETARIAN, AddTrait.CANNIBAL)
+    );
+    /** Наши черты, несовместимые с чертой Doomed. */
+    private static final Map<AddTrait, Trait> VS_DOOMED = Map.of(
+        AddTrait.DEMENTIA, Trait.BRIGHT,
+        AddTrait.HARDCORE_SCHIZOPHRENIA, Trait.SCHIZOPHRENIA
+    );
+
+    /** Названия первой найденной несовместимой пары (ключи lang или названия Doomed) либо null, если конфликтов нет. */
+    public static Component conflict(int mask2, int mask1) {
+        for (Pair p : EXCLUSIVE) {
+            if (has(mask2, p.a) && has(mask2, p.b)) {
+                return Component.translatable("doomed_traits_additions.conflict.pair", Component.translatable(p.a.titleKey()), Component.translatable(p.b.titleKey()));
+            }
+        }
+        for (Map.Entry<AddTrait, Trait> e : VS_DOOMED.entrySet()) {
+            if (has(mask2, e.getKey()) && Trait.has(mask1, e.getValue())) {
+                return Component.translatable("doomed_traits_additions.conflict.pair", Component.translatable(e.getKey().titleKey()), Component.literal(e.getValue().title()));
+            }
+        }
+        return null;
+    }
+
     public static boolean conflicts(int mask2, int mask1) {
-        return has(mask2, AddTrait.DEMENTIA) && (mask1 & Trait.BRIGHT.bit()) != 0;
+        return conflict(mask2, mask1) != null;
     }
 
     public static int mask2(DoomedData d) {

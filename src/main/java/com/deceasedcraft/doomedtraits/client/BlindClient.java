@@ -3,7 +3,13 @@ package com.deceasedcraft.doomedtraits.client;
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.config.ClientConfig;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +22,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /** Слепой: густой туман ограничивает дальность видимости одним чанком (в очках чуть дальше). */
@@ -34,7 +41,85 @@ public final class BlindClient {
     private static boolean shadersPrevious = true;
     private static boolean shadersFailed;
 
+    /** Что мы изменили в настройках игрока и ещё не вернули. Нужен на случай вылета: при следующем входе в мир вернём. */
+    private static final Path RESTORE_FILE = FMLPaths.CONFIGDIR.get().resolve("doomed_traits_additions-blind-restore.properties");
+
     private BlindClient() {
+    }
+
+    private static void persist() {
+        Properties p = new Properties();
+        if (renderReduced) {
+            p.setProperty("renderDistance", String.valueOf(renderPrevious));
+        }
+        if (shadersOff) {
+            p.setProperty("shaders", String.valueOf(shadersPrevious));
+        }
+        if (dhDisabled) {
+            p.setProperty("dh", String.valueOf(dhPrevious == null ? Boolean.TRUE : dhPrevious));
+        }
+        write(p);
+    }
+
+    private static void write(Properties p) {
+        try {
+            if (p.isEmpty()) {
+                Files.deleteIfExists(RESTORE_FILE);
+                return;
+            }
+            try (OutputStream out = Files.newOutputStream(RESTORE_FILE)) {
+                p.store(out, "Doomed Traits Additions: настройки, временно изменённые чертой Слепой. Файл удаляется после восстановления.");
+            }
+        } catch (IOException e) {
+            DoomedTraitsAdditions.LOGGER.warn("Не удалось записать {}", RESTORE_FILE, e);
+        }
+    }
+
+    /** Если игра закрылась (вылет) при действующем Слепом, возвращаем настройки при входе в мир. */
+    @SubscribeEvent
+    public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+        if (renderReduced || shadersOff || dhDisabled || !Files.exists(RESTORE_FILE)) {
+            return;
+        }
+        Properties p = new Properties();
+        try (InputStream in = Files.newInputStream(RESTORE_FILE)) {
+            p.load(in);
+        } catch (IOException e) {
+            return;
+        }
+        if (p.containsKey("renderDistance")) {
+            try {
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.renderDistance().set(Integer.parseInt(p.getProperty("renderDistance")));
+                mc.options.save();
+            } catch (NumberFormatException ignored) {
+                // повреждённое значение: пропускаем
+            }
+            p.remove("renderDistance");
+        }
+        if (p.containsKey("shaders")) {
+            try {
+                Object api = irisApi();
+                if (api != null) {
+                    call(call(api, "getConfig"), "setShadersEnabledAndApply", Boolean.parseBoolean(p.getProperty("shaders")));
+                }
+                p.remove("shaders");
+            } catch (Throwable t) {
+                DoomedTraitsAdditions.LOGGER.warn("Не удалось вернуть шейдеры после прошлого сеанса", t);
+            }
+        }
+        if (p.containsKey("dh")) {
+            try {
+                Object value = dhRenderingValue();
+                if (value != null) {
+                    call(value, "setValue", Boolean.parseBoolean(p.getProperty("dh")));
+                    p.remove("dh");
+                }
+            } catch (Throwable t) {
+                DoomedTraitsAdditions.LOGGER.warn("Не удалось вернуть Distant Horizons после прошлого сеанса", t);
+            }
+        }
+        write(p);
     }
 
     private static Object irisApi() throws Exception {
@@ -67,6 +152,7 @@ public final class BlindClient {
                 call(config, "setShadersEnabledAndApply", shadersPrevious);
                 shadersOff = false;
             }
+            persist();
         } catch (Throwable t) {
             shadersFailed = true;
             DoomedTraitsAdditions.LOGGER.warn("Не удалось управлять шейдерами Oculus/Iris (Слепой с шейдерами работать не будет)", t);
@@ -104,6 +190,7 @@ public final class BlindClient {
             if (!renderReduced) {
                 renderPrevious = mc.options.renderDistance().get();
                 renderReduced = true;
+                persist();
             }
             if (mc.options.renderDistance().get() != target) {
                 mc.options.renderDistance().set(target);
@@ -118,6 +205,7 @@ public final class BlindClient {
         if (renderPrevious > 0 && mc.options.renderDistance().get() != renderPrevious) {
             mc.options.renderDistance().set(renderPrevious);
         }
+        persist();
     }
 
     @SubscribeEvent
@@ -166,6 +254,7 @@ public final class BlindClient {
                 call(value, "setValue", dhPrevious == null ? Boolean.TRUE : dhPrevious);
                 dhDisabled = false;
             }
+            persist();
         } catch (Throwable t) {
             dhFailed = true;
             DoomedTraitsAdditions.LOGGER.warn("Не удалось управлять Distant Horizons (Слепой будет работать только через туман)", t);

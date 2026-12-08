@@ -1,0 +1,17 @@
+# Gradle / сборка
+.gradle/
+build/
+out/
+run/
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+# Логи
+*.log

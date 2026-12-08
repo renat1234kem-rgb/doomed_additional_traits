@@ -27,34 +27,26 @@ public final class ClientConfig {
     }
 
     public static boolean blindDisablesShaders() {
-        try {
-            return BLIND_DISABLES_SHADERS.get();
-        } catch (Throwable t) {
-            return false;
-        }
+        return get(BLIND_DISABLES_SHADERS, false);
     }
 
     public static boolean blindReducesRenderDistance() {
-        try {
-            return BLIND_REDUCES_RENDER_DISTANCE.get();
-        } catch (Throwable t) {
-            return true;
-        }
+        return get(BLIND_REDUCES_RENDER_DISTANCE, true);
     }
 
     public static boolean blindHidesDh() {
-        try {
-            return BLIND_HIDES_DISTANT_HORIZONS.get();
-        } catch (Throwable t) {
-            return true;
-        }
+        return get(BLIND_HIDES_DISTANT_HORIZONS, true);
     }
 
     public static boolean foxy() {
+        return get(FOXY_JUMPSCARE, false);
+    }
+
+    private static boolean get(ForgeConfigSpec.BooleanValue v, boolean fallback) {
         try {
-            return FOXY_JUMPSCARE.get();
-        } catch (Throwable t) {
-            return false;
+            return v.get();
+        } catch (Throwable t) { // конфиг ещё не загружен
+            return fallback;
         }
     }
 }

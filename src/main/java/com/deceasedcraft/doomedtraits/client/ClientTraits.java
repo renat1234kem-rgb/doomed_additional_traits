@@ -12,7 +12,7 @@ public final class ClientTraits {
 
     public static void set(int m) {
         if (m != mask2) {
-            com.deceasedcraft.doomedtraits.DoomedTraitsAdditions.LOGGER.info("[DTA] active additional traits (client): {}", Integer.toBinaryString(m));
+            com.deceasedcraft.doomedtraits.DoomedTraitsAdditions.LOGGER.debug("[DTA] active additional traits (client): {}", Integer.toBinaryString(m));
         }
         mask2 = m;
     }

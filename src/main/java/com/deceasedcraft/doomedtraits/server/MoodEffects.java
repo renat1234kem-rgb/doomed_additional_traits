@@ -86,10 +86,6 @@ public final class MoodEffects {
 
     // ---------- жажда убийства ----------
 
-    public static boolean bloodlustActive(DoomedData d) {
-        return BLOODLUST.containsKey(d);
-    }
-
     public static boolean startBloodlust(ServerPlayer sp, DoomedData d) {
         if (BLOODLUST.containsKey(d)) {
             return false;

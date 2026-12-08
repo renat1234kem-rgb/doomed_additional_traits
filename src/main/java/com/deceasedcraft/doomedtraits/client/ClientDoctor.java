@@ -1,24 +1,32 @@
 package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
-import com.deceasedcraft.doomedtraits.net.C2SDoctorEndPacket;
+import com.deceasedcraft.doomedtraits.net.C2SActionPacket;
 import com.deceasedcraft.doomedtraits.net.ModNet;
 import net.mattlives.doomedmatu.client.screen.StatusPanelScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Клиент доктора: открывает обычную панель здоровья Doomed (с данными пациента) и подписывает её. */
+/**
+ * Клиент доктора: открывает обычную панель здоровья Doomed (с данными пациента) и подписывает её.
+ * Экран лечения (мини-игра) поверх панели режим не прерывает: после него панель открывается снова,
+ * и можно сразу лечить дальше. Режим заканчивается, когда панель закрыта «в игру» (Esc).
+ */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ClientDoctor {
     private static boolean viewing;
+    /** Панель только что закрылась: на ближайшем тике станет ясно, ушли мы в другой экран или в игру. */
+    private static boolean panelClosed;
+    /** Мы в экране лечения, открытом из панели; после него вернём панель. */
+    private static boolean subScreen;
     private static String patientName = "";
 
     private ClientDoctor() {
@@ -26,6 +34,8 @@ public final class ClientDoctor {
 
     public static void handle(boolean open, String name) {
         Minecraft mc = Minecraft.getInstance();
+        panelClosed = false;
+        subScreen = false;
         if (open) {
             viewing = true;
             patientName = name;
@@ -41,21 +51,41 @@ public final class ClientDoctor {
     @SubscribeEvent
     public static void onClosing(ScreenEvent.Closing event) {
         if (viewing && event.getScreen() instanceof StatusPanelScreen) {
-            viewing = false;
-            ModNet.CHANNEL.sendToServer(new C2SDoctorEndPacket());
+            panelClosed = true;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.phase != TickEvent.Phase.END || !viewing || mc.player == null) {
+            return;
+        }
+        if (panelClosed) {
+            panelClosed = false;
+            if (mc.screen == null) {
+                viewing = false;
+                ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.DOCTOR_END));
+            } else if (!(mc.screen instanceof StatusPanelScreen)) {
+                subScreen = true;
+            }
+        } else if (subScreen && mc.screen == null) {
+            subScreen = false;
+            mc.setScreen(new StatusPanelScreen());
         }
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         viewing = false;
+        panelClosed = false;
+        subScreen = false;
     }
 
     /** Зелёная рамка и надпись «ПАЦИЕНТ: ник», чтобы не спутать чужую панель со своей. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRender(ScreenEvent.Render.Post event) {
-        Screen screen = event.getScreen();
-        if (!viewing || !(screen instanceof StatusPanelScreen)) {
+        if (!viewing || !(event.getScreen() instanceof StatusPanelScreen)) {
             return;
         }
         GuiGraphics gg = event.getGuiGraphics();

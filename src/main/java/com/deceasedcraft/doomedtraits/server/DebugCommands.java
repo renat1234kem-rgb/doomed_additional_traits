@@ -47,7 +47,7 @@ public final class DebugCommands {
     }
 
     private static boolean creative(CommandSourceStack src) {
-        return src.getEntity() instanceof ServerPlayer p && p.isCreative();
+        return src.hasPermission(2) && src.getEntity() instanceof ServerPlayer p && p.isCreative();
     }
 
     @SubscribeEvent

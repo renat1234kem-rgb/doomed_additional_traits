@@ -2,7 +2,7 @@ package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.config.ClientConfig;
-import com.deceasedcraft.doomedtraits.net.C2SGunResultPacket;
+import com.deceasedcraft.doomedtraits.net.C2SActionPacket;
 import com.deceasedcraft.doomedtraits.net.ModNet;
 import com.deceasedcraft.doomedtraits.net.S2CFxPacket;
 import java.util.ArrayList;
@@ -231,10 +231,6 @@ public final class HallucinationClient {
         };
     }
 
-    public static boolean vitalsActive() {
-        return now < vitalsUntil;
-    }
-
     /** Подмена показателя панели здоровья, пока идёт галлюцинация. */
     public static float fake(String key, float real) {
         if (now >= vitalsUntil) {
@@ -286,7 +282,7 @@ public final class HallucinationClient {
             boolean down = mc.options.keyJump.isDown();
             if (down && !jumpWasDown) {
                 gunUntil = 0;
-                ModNet.CHANNEL.sendToServer(new C2SGunResultPacket(true));
+                ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.GUN_RESULT, true));
             }
             jumpWasDown = down;
         }

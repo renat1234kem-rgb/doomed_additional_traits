@@ -14,6 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = DoomedNetwork.class, remap = false)
 public abstract class DoomedNetworkMixin {
 
+    /** Пациента только что синхронизировали (после лечения и т. п.): сразу обновляем панель у его докторов. */
+    @Inject(method = "syncTo", at = @At("HEAD"), remap = false)
+    private static void doomedtraitsadd$pushToDoctors(ServerPlayer player, DoomedData data, CallbackInfo ci) {
+        DoctorView.onPatientSynced(player);
+    }
+
     @Inject(method = "syncTo", at = @At("HEAD"), cancellable = true, remap = false)
     private static void doomedtraitsadd$doctorView(ServerPlayer player, DoomedData data, CallbackInfo ci) {
         if (DoctorView.REENTRY.get()) {

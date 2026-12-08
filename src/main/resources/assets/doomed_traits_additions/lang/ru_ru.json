@@ -1,5 +1,4 @@
 {
-  "doomed_traits_additions.category.conflict": "Слабоумие несовместимо с «Сообразительностью».",
   "doomed_traits_additions.fx.gun": "Оружие у виска! Нажми ПРОБЕЛ!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Непереносимость лактозы",
   "doomed_traits_additions.trait.lactose_intolerance.blurb": "Молоко для тебя как яд.",
@@ -62,5 +61,6 @@
   "doomed_traits_additions.trait.doctor.effect": "ПКМ по другу с лечебным предметом в руке открывает его точную панель здоровья без планшета: лечи и оперируй как со своей. Вверху написан ник пациента.",
   "doomed_traits_additions.pet.title": "Погладить друга",
   "doomed_traits_additions.pet.hint": "Зажми ЛКМ и води рукой по голове",
-  "doomed_traits_additions.pet.done": "Мур-р..."
+  "doomed_traits_additions.pet.done": "Мур-р...",
+  "doomed_traits_additions.conflict.pair": "Несовместимые черты: «%s» и «%s»."
 }

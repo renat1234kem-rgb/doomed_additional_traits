@@ -2,6 +2,7 @@ package com.deceasedcraft.doomedtraits.server;
 
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
+import com.deceasedcraft.doomedtraits.config.CommonConfig;
 import com.deceasedcraft.doomedtraits.net.ModNet;
 import com.deceasedcraft.doomedtraits.net.S2CDoctorViewPacket;
 import java.util.Map;
@@ -15,13 +16,17 @@ import net.minecraftforge.network.PacketDistributor;
 /**
  * Режим «Доктор смотрит пациента»: пока он активен, Doomed присылает доктору (вместо его собственных данных)
  * данные пациента, а клиент открывает обычную панель здоровья Doomed. Свои данные доктора на сервере не меняются.
+ * Режим живёт, пока доктор рядом и не закрыл панель; экраны лечения (мини-игры) поверх панели его не прерывают.
  */
 public final class DoctorView {
-    /** Выставляется, пока мы сами вызываем синхронизацию, чтобы не зациклиться. */
+    /** Выставляется, пока мы сами отправляем доктору данные пациента, чтобы не зациклиться. */
     public static final ThreadLocal<Boolean> REENTRY = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
+    private static final ThreadLocal<Boolean> PUSHING = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final double MAX_DISTANCE_SQ = 12.0 * 12.0;
     private static final long MAX_TICKS = 10 * 60 * 20L;
+    /** Как часто освежать панель, если данные пациента менялись «сами» (кровотечение и т. п.). */
+    private static final int REFRESH_TICKS = 5;
 
     private record View(UUID patient, long startTick) {
     }
@@ -38,6 +43,16 @@ public final class DoctorView {
         }
         ServerPlayer p = doctor.server.getPlayerList().getPlayer(v.patient());
         return p != null && p.isAlive() ? p : null;
+    }
+
+    /** Лечит ли healer именно этого пациента из его панели. */
+    public static boolean treats(ServerPlayer healer, ServerPlayer patient) {
+        return patient != null && patient == patientOf(healer);
+    }
+
+    /** Нужно ли обойти запрос согласия у пациента. */
+    public static boolean skipsConsent(ServerPlayer healer, ServerPlayer patient) {
+        return CommonConfig.doctorSkipsConsent() && treats(healer, patient);
     }
 
     public static void begin(ServerPlayer doctor, ServerPlayer patient) {
@@ -60,17 +75,36 @@ public final class DoctorView {
         VIEWS.remove(doctor);
     }
 
-    /** Каждые 10 тиков: освежаем панель, проверяем условия (расстояние, жив ли пациент, время, черта). */
+    /** Doomed только что синхронизировал пациента (после любого лечения): сразу обновляем панель у его докторов. */
+    public static void onPatientSynced(ServerPlayer patient) {
+        if (VIEWS.isEmpty() || REENTRY.get() || PUSHING.get()) {
+            return;
+        }
+        PUSHING.set(Boolean.TRUE);
+        try {
+            for (Map.Entry<UUID, View> e : VIEWS.entrySet()) {
+                if (e.getValue().patient().equals(patient.getUUID())) {
+                    ServerPlayer doctor = patient.server.getPlayerList().getPlayer(e.getKey());
+                    if (doctor != null) {
+                        DoomedDataUtil.sync(doctor);
+                    }
+                }
+            }
+        } finally {
+            PUSHING.set(Boolean.FALSE);
+        }
+    }
+
+    /** Освежаем панель и проверяем условия (расстояние, жив ли пациент, время, черта). */
     public static void tick(ServerPlayer doctor, DoomedData d) {
         View v = VIEWS.get(doctor.getUUID());
-        if (v == null || doctor.tickCount % 10 != 0) {
+        if (v == null || doctor.tickCount % REFRESH_TICKS != 0) {
             return;
         }
         ServerPlayer patient = patientOf(doctor);
-        long now = doctor.server.getTickCount();
         if (patient == null || !doctor.isAlive() || !AddTraits.active(d, AddTrait.DOCTOR)
             || patient.level() != doctor.level() || doctor.distanceToSqr(patient) > MAX_DISTANCE_SQ
-            || now - v.startTick() > MAX_TICKS) {
+            || doctor.server.getTickCount() - v.startTick() > MAX_TICKS) {
             end(doctor, true);
             return;
         }

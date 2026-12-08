@@ -1,5 +1,4 @@
 {
-  "doomed_traits_additions.category.conflict": "Dementia cannot be combined with Bright.",
   "doomed_traits_additions.fx.gun": "A weapon at your temple! Press SPACE!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Lactose Intolerance",
   "doomed_traits_additions.trait.lactose_intolerance.blurb": "Milk is poison to you.",
@@ -62,5 +61,6 @@
   "doomed_traits_additions.trait.doctor.effect": "Right-click a friend while holding a medical item to open their exact health panel without a tablet: treat and operate as on your own. The patient's name is shown at the top.",
   "doomed_traits_additions.pet.title": "Pet your friend",
   "doomed_traits_additions.pet.hint": "Hold LMB and stroke the head",
-  "doomed_traits_additions.pet.done": "Purr..."
+  "doomed_traits_additions.pet.done": "Purr...",
+  "doomed_traits_additions.conflict.pair": "Incompatible traits: %s and %s."
 }

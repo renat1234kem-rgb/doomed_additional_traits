@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-Add-on for Doomed (doomedmatu). Adds extra flaws to the trait selection screen.
+Add-on for Doomed (doomedmatu). Adds extra perks and flaws to the trait selection screen (Doctor, Blood Bath, Genius, Blind, Hardcore Schizophrenia and more).
 '''
 
 [[dependencies.${mod_id}]]
@@ -27,6 +27,6 @@ Add-on for Doomed (doomedmatu). Adds extra flaws to the trait selection screen.
 [[dependencies.${mod_id}]]
     modId="doomedmatu"
     mandatory=true
-    versionRange="[0.4.7,0.5)"
+    versionRange="[0.4.7.3,0.4.8)"
     ordering="AFTER"
     side="BOTH"

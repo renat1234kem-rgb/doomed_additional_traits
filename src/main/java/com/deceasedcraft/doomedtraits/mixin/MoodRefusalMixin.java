@@ -1,6 +1,5 @@
 package com.deceasedcraft.doomedtraits.mixin;
 
-import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.client.ClientFocus;
 import net.mattlives.doomedmatu.body.MoodRefusal;
 import net.minecraftforge.api.distmarker.Dist;

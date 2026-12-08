@@ -206,8 +206,8 @@ public final class AdditionalTraitEvents {
             LAST_SMOKE.put(id, now);
             return;
         }
-        if (now - last < SMOKE_EVERY_TICKS) {
-            return;
+        if (now - last < SMOKE_EVERY_TICKS || d.isDowned() || sp.isSleeping()) {
+            return; // лежачему и спящему не до сигареты: попробуем позже
         }
         LAST_SMOKE.put(id, now);
         smokeNow(sp, d);

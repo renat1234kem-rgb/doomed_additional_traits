@@ -1,8 +1,7 @@
 package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
-import com.deceasedcraft.doomedtraits.net.C2SHitFriendPacket;
-import com.deceasedcraft.doomedtraits.net.C2SPetFriendPacket;
+import com.deceasedcraft.doomedtraits.net.C2SActionPacket;
 import com.deceasedcraft.doomedtraits.net.ModNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.HitResult;
@@ -28,7 +27,7 @@ public final class PetInput {
             long now = System.currentTimeMillis();
             if (now - lastHit >= 400) {
                 lastHit = now;
-                ModNet.CHANNEL.sendToServer(new C2SHitFriendPacket());
+                ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.HIT_FRIEND));
             }
             return;
         }
@@ -43,6 +42,6 @@ public final class PetInput {
             return;
         }
         lastSent = t;
-        ModNet.CHANNEL.sendToServer(new C2SPetFriendPacket());
+        ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.PET_FRIEND));
     }
 }

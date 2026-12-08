@@ -1,7 +1,7 @@
 package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
-import com.deceasedcraft.doomedtraits.net.C2SPetResultPacket;
+import com.deceasedcraft.doomedtraits.net.C2SActionPacket;
 import com.deceasedcraft.doomedtraits.net.ModNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -76,7 +76,7 @@ public final class PettingScreen extends Screen {
             if (progress >= STROKE_GOAL) {
                 done = true;
                 closeIn = 18;
-                ModNet.CHANNEL.sendToServer(new C2SPetResultPacket(true));
+                ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.PET_RESULT, true));
             }
             return true;
         }

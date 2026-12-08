@@ -40,9 +40,9 @@ public final class FoodClassifier {
     );
 
     // Молочное: подстроки в пути предмета ("cheeseburger", "milkshake", "goat_cheese")
-    private static final String[] DAIRY_SUBSTR = {
-        "cheese", "milk", "yogurt", "yoghurt", "cream", "butter", "dairy", "kefir", "custard", "whey", "cake"
-    };
+    private static final String[] DAIRY_SUBSTR = {"cheese", "milk", "yogurt", "yoghurt", "dairy", "kefir", "custard", "whey"};
+    // Целые слова: подстрокой нельзя ("cream" в "creamer", "butter" в "butterscotch", "cake" в "pancake"/"cupcake")
+    private static final Set<String> DAIRY_WORDS = Set.of("cream", "butter", "cake");
     private static final String[] DAIRY_EXCLUDE_SUBSTR = {
         "coconut", "almond", "soy", "vegan", "plant", "peanut", "cocoa", "shea"
     };
@@ -100,10 +100,11 @@ public final class FoodClassifier {
             return true;
         }
         String path = pathOf(id);
-        if (!containsAnySubstring(path, DAIRY_SUBSTR)) {
+        Set<String> words = words(path);
+        if (!containsAnySubstring(path, DAIRY_SUBSTR) && !containsAnyWord(words, DAIRY_WORDS)) {
             return false;
         }
-        return !containsAnySubstring(path, DAIRY_EXCLUDE_SUBSTR) && !containsAnyWord(words(path), DAIRY_EXCLUDE_WORDS);
+        return !containsAnySubstring(path, DAIRY_EXCLUDE_SUBSTR) && !containsAnyWord(words, DAIRY_EXCLUDE_WORDS);
     }
 
     public static boolean isMeat(ItemStack stack) {

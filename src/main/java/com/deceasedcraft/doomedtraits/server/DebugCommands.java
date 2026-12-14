@@ -2,6 +2,7 @@ package com.deceasedcraft.doomedtraits.server;
 
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
+import com.deceasedcraft.doomedtraits.config.CommonConfig;
 import com.deceasedcraft.doomedtraits.DoomedDataExt;
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.mojang.brigadier.CommandDispatcher;
@@ -47,7 +48,7 @@ public final class DebugCommands {
     }
 
     private static boolean creative(CommandSourceStack src) {
-        return src.hasPermission(2) && src.getEntity() instanceof ServerPlayer p && p.isCreative();
+        return (!CommonConfig.dtaRequiresOp() || src.hasPermission(2)) && src.getEntity() instanceof ServerPlayer p && p.isCreative();
     }
 
     @SubscribeEvent

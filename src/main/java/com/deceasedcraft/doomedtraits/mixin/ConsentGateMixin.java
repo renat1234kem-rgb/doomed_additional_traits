@@ -1,11 +1,9 @@
 package com.deceasedcraft.doomedtraits.mixin;
 
-import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.server.DoctorView;
-import java.lang.reflect.Method;
+import com.deceasedcraft.doomedtraits.server.DoomedBridge;
 import net.mattlives.doomedmatu.body.BodyPart;
 import net.mattlives.doomedmatu.body.ConsentGate;
-import net.mattlives.doomedmatu.body.CoopMedical;
 import net.mattlives.doomedmatu.body.DrugType;
 import net.mattlives.doomedmatu.body.TreatmentKind;
 import net.mattlives.doomedmatu.network.DoomedNetwork;
@@ -50,24 +48,9 @@ public abstract class ConsentGateMixin {
         if (!DoctorView.skipsConsent(healer, patient)) {
             return;
         }
-        try {
-            // Эти методы Doomed закрыты внутри пакета, поэтому вызываем через рефлексию
-            if (mixed) {
-                invoke("openAuthorizedMixedInjection", new Class<?>[] {ServerPlayer.class, ServerPlayer.class, BodyPart.class}, healer, patient, part);
-            } else {
-                invoke("openAuthorizedInjection", new Class<?>[] {ServerPlayer.class, ServerPlayer.class, BodyPart.class, DrugType.class, boolean.class},
-                    healer, patient, part, drug, false);
-            }
+        if (DoomedBridge.openInjection(healer, patient, part, drug, mixed)) {
             DoomedNetwork.sendCoopNotice(patient, healer.getGameProfile().getName(), healer.getMainHandItem().getHoverName().getString());
             ci.cancel();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            DoomedTraitsAdditions.LOGGER.warn("Doctor: не удалось открыть укол без согласия, оставляю обычный запрос", e);
         }
-    }
-
-    private static void invoke(String name, Class<?>[] types, Object... args) throws ReflectiveOperationException {
-        Method m = CoopMedical.class.getDeclaredMethod(name, types);
-        m.setAccessible(true);
-        m.invoke(null, args);
     }
 }

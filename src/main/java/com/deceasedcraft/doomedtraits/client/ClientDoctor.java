@@ -32,6 +32,10 @@ public final class ClientDoctor {
     private ClientDoctor() {
     }
 
+    public static boolean isViewing() {
+        return viewing;
+    }
+
     public static void handle(boolean open, String name) {
         Minecraft mc = Minecraft.getInstance();
         panelClosed = false;
@@ -42,6 +46,7 @@ public final class ClientDoctor {
             mc.setScreen(new StatusPanelScreen());
         } else {
             viewing = false;
+            PatientSwap.clear();
             if (mc.screen instanceof StatusPanelScreen) {
                 mc.setScreen(null);
             }
@@ -58,13 +63,18 @@ public final class ClientDoctor {
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.phase != TickEvent.Phase.END || !viewing || mc.player == null) {
+        if (event.phase == TickEvent.Phase.START) {
+            PatientSwap.ensureExited();
+            return;
+        }
+        if (!viewing || mc.player == null) {
             return;
         }
         if (panelClosed) {
             panelClosed = false;
             if (mc.screen == null) {
                 viewing = false;
+                PatientSwap.clear();
                 ModNet.CHANNEL.sendToServer(new C2SActionPacket(C2SActionPacket.Action.DOCTOR_END));
             } else if (!(mc.screen instanceof StatusPanelScreen)) {
                 subScreen = true;
@@ -77,6 +87,7 @@ public final class ClientDoctor {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        PatientSwap.clear();
         viewing = false;
         panelClosed = false;
         subScreen = false;

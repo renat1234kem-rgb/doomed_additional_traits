@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.CakeBlock;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -78,13 +79,18 @@ public final class AdditionalTraitEvents {
             if (!d.isActive()) {
                 return;
             }
-            if (AddTraits.active(d, AddTrait.LACTOSE_INTOLERANCE) && FoodClassifier.isDairy(stack)) {
+            if (AddTraits.active(d, AddTrait.LACTOSE_INTOLERANCE) && FoodClassifier.isDairy(stack, sp.serverLevel())) {
                 VomitHandler.triggerVomit(sp, d);
             }
             if (AddTraits.active(d, AddTrait.VEGETARIAN) && FoodClassifier.isMeat(stack)) {
                 applyMeatReaction(sp, d);
             }
         });
+    }
+
+    @SubscribeEvent
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        FoodClassifier.clearRecipeCache();
     }
 
     /** Торт ест не через предмет, а правым кликом по блоку. */

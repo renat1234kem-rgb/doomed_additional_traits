@@ -2,7 +2,7 @@
   "doomed_traits_additions.fx.gun": "Оружие у виска! Нажми ПРОБЕЛ!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Непереносимость лактозы",
   "doomed_traits_additions.trait.lactose_intolerance.blurb": "Молоко для тебя как яд.",
-  "doomed_traits_additions.trait.lactose_intolerance.effect": "Любая еда с молоком или молочными продуктами (молоко, сыр, сливки, масло, торт и т. п.) вызывает рвоту при употреблении.",
+  "doomed_traits_additions.trait.lactose_intolerance.effect": "Любая еда с молоком или молочными продуктами (молоко, сыр, сливки, масло, торт, блины и любые блюда, в рецепте которых есть молочное) вызывает рвоту при употреблении.",
   "doomed_traits_additions.trait.dementia.title": "Слабоумие",
   "doomed_traits_additions.trait.dementia.blurb": "Мысли ускользают, а учиться всё труднее.",
   "doomed_traits_additions.trait.dementia.effect": "Интеллект стартует с 6 вместо 10, а опыт интеллекта набирается на 25% медленнее. Нельзя взять вместе с «Сообразительностью».",
@@ -58,9 +58,16 @@
   "doomed_traits_additions.patient": "ПАЦИЕНТ: %s",
   "doomed_traits_additions.trait.doctor.title": "Доктор",
   "doomed_traits_additions.trait.doctor.blurb": "Чужие раны для тебя как свои.",
-  "doomed_traits_additions.trait.doctor.effect": "ПКМ по другу с лечебным предметом в руке открывает его точную панель здоровья без планшета: лечи и оперируй как со своей. Вверху написан ник пациента.",
+  "doomed_traits_additions.trait.doctor.effect": "ПКМ по игроку (предмет в руке не нужен) открывает его точную панель здоровья: лечи и оперируй как со своей. Кнопки внизу панели: экстренное снаряжение и СЛР. Если часть тела уже лечит другой, она помечена значком; курсор напарника виден, если у него тоже открыта панель. Shift + ПКМ оставляет обычное взаимодействие Doomed.",
   "doomed_traits_additions.pet.title": "Погладить друга",
   "doomed_traits_additions.pet.hint": "Зажми ЛКМ и води рукой по голове",
   "doomed_traits_additions.pet.done": "Мур-р...",
-  "doomed_traits_additions.conflict.pair": "Несовместимые черты: «%s» и «%s»."
+  "doomed_traits_additions.conflict.pair": "Несовместимые черты: «%s» и «%s».",
+  "doomed_traits_additions.busy": "%s уже занимается этой частью тела.",
+  "doomed_traits_additions.doctor.equipment": "Снаряжение",
+  "doomed_traits_additions.doctor.cpr": "СЛР",
+  "doomed_traits_additions.cpr.no": "СЛР нужна только при остановке сердца.",
+  "doomed_traits_additions.cpr.hands": "Для СЛР освободи обе руки.",
+  "doomed_traits_additions.cpr.fail": "Сейчас сделать СЛР нельзя.",
+  "doomed_traits_additions.too_far": "Подойди ближе к пациенту."
 }

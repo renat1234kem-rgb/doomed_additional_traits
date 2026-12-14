@@ -10,6 +10,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import net.mattlives.doomedmatu.client.ClientProstheticStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -29,7 +30,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class BlindClient {
     private static final float BASE_FOG_DISTANCE = 16.0F;   // 1 чанк
-    private static final float GLASSES_FOG_DISTANCE = 40.0F;
+    private static final float GLASSES_FOG_DISTANCE = 32.0F; // 2 чанка
 
     // --- Distant Horizons: его дальние участки рисуются мимо ванильного тумана, поэтому на время черты его выключаем ---
     private static boolean dhDisabled;
@@ -186,7 +187,7 @@ public final class BlindClient {
             shadersInUse = blind && detectShaders();
         }
         if (blind && shadersInUse) {
-            int target = wearsGlasses(mc) ? 3 : 2;
+            int target = 2; // с шейдерами очки дальность не увеличивают: 2 чанков и так достаточно
             if (!renderReduced) {
                 renderPrevious = mc.options.renderDistance().get();
                 renderReduced = true;
@@ -291,6 +292,11 @@ public final class BlindClient {
         if (mc.player == null) {
             return false;
         }
+        // Очки Doomed (safetyglasses) лежат в его собственном слоте «глаза», а не в слоте головы Minecraft
+        if (ClientProstheticStore.isWearing(mc.player.getId(), "safetyglasses")) {
+            return true;
+        }
+        // Очки из других модов: предмет на голове
         ItemStack head = mc.player.getItemBySlot(EquipmentSlot.HEAD);
         if (head.isEmpty()) {
             return false;

@@ -2,7 +2,7 @@
   "doomed_traits_additions.fx.gun": "A weapon at your temple! Press SPACE!",
   "doomed_traits_additions.trait.lactose_intolerance.title": "Lactose Intolerance",
   "doomed_traits_additions.trait.lactose_intolerance.blurb": "Milk is poison to you.",
-  "doomed_traits_additions.trait.lactose_intolerance.effect": "Anything containing milk or dairy (milk, cheese, cream, butter, cake and so on) makes you vomit when consumed.",
+  "doomed_traits_additions.trait.lactose_intolerance.effect": "Any food with milk or dairy (milk, cheese, cream, butter, cake, pancakes, or any dish with a dairy ingredient in its recipe) makes you vomit when consumed.",
   "doomed_traits_additions.trait.dementia.title": "Dementia",
   "doomed_traits_additions.trait.dementia.blurb": "Thoughts slip away, and learning gets harder.",
   "doomed_traits_additions.trait.dementia.effect": "Start at Intelligence 6 instead of 10, and Intelligence experience is gained 25% slower. Cannot be taken together with Bright.",
@@ -58,9 +58,16 @@
   "doomed_traits_additions.patient": "PATIENT: %s",
   "doomed_traits_additions.trait.doctor.title": "Doctor",
   "doomed_traits_additions.trait.doctor.blurb": "Other people's wounds are like your own.",
-  "doomed_traits_additions.trait.doctor.effect": "Right-click a friend while holding a medical item to open their exact health panel without a tablet: treat and operate as on your own. The patient's name is shown at the top.",
+  "doomed_traits_additions.trait.doctor.effect": "Right-click a player (no item needed) to open their exact health panel: treat and operate as if it were your own. Buttons at the bottom of the panel: emergency equipment and CPR. A body part someone else is already treating is marked with an icon, and you see your partner's cursor when they have the panel open too. Shift + right-click keeps the normal Doomed interaction.",
   "doomed_traits_additions.pet.title": "Pet your friend",
   "doomed_traits_additions.pet.hint": "Hold LMB and stroke the head",
   "doomed_traits_additions.pet.done": "Purr...",
-  "doomed_traits_additions.conflict.pair": "Incompatible traits: %s and %s."
+  "doomed_traits_additions.conflict.pair": "Incompatible traits: %s and %s.",
+  "doomed_traits_additions.busy": "%s is already treating this body part.",
+  "doomed_traits_additions.doctor.equipment": "Equipment",
+  "doomed_traits_additions.doctor.cpr": "CPR",
+  "doomed_traits_additions.cpr.no": "CPR is only needed in cardiac arrest.",
+  "doomed_traits_additions.cpr.hands": "Free both hands to do CPR.",
+  "doomed_traits_additions.cpr.fail": "Cannot start CPR right now.",
+  "doomed_traits_additions.too_far": "Move closer to the patient."
 }

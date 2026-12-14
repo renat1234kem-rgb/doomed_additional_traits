@@ -1,8 +1,0 @@
--proc:none
--Xmaxerrs
-100000
--cp
-/home/claude/doomed_additional_traits/libs/doomedmatu-0.4.7.3.jar
--d
-/tmp/out
-@/tmp/srcs.txt

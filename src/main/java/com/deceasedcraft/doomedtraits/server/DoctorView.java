@@ -4,26 +4,37 @@ import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.config.CommonConfig;
 import com.deceasedcraft.doomedtraits.net.ModNet;
+import com.deceasedcraft.doomedtraits.net.S2CCoopPacket;
 import com.deceasedcraft.doomedtraits.net.S2CDoctorViewPacket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.mattlives.doomedmatu.body.BodyPart;
+import net.mattlives.doomedmatu.body.ConsentGate;
+import net.mattlives.doomedmatu.body.CoopTreatmentType;
+import net.mattlives.doomedmatu.body.CprService;
+import net.mattlives.doomedmatu.body.DrugType;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.mattlives.doomedmatu.network.DoomedNetwork;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.PacketDistributor;
 
 /**
- * Режим «Доктор смотрит пациента»: пока он активен, Doomed присылает доктору (вместо его собственных данных)
- * данные пациента, а клиент открывает обычную панель здоровья Doomed. Свои данные доктора на сервере не меняются.
+ * Режим «Доктор смотрит пациента»: клиент доктора открывает обычную панель здоровья Doomed, но с данными пациента.
+ * Данные пациента приходят отдельно (между маркерами PATIENT_BEGIN / PATIENT_END) и не подменяют данные самого доктора:
+ * его собственные эффекты (дрожь руки, потеря сознания, пульс) считаются по нему, а не по пациенту.
  * Режим живёт, пока доктор рядом и не закрыл панель; экраны лечения (мини-игры) поверх панели его не прерывают.
  */
 public final class DoctorView {
     /** Выставляется, пока мы сами отправляем доктору данные пациента, чтобы не зациклиться. */
     public static final ThreadLocal<Boolean> REENTRY = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
-    private static final ThreadLocal<Boolean> PUSHING = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final double MAX_DISTANCE_SQ = 12.0 * 12.0;
+    private static final double TREAT_DISTANCE_SQ = 6.0 * 6.0;
     private static final long MAX_TICKS = 10 * 60 * 20L;
     /** Как часто освежать панель, если данные пациента менялись «сами» (кровотечение и т. п.). */
     private static final int REFRESH_TICKS = 5;
@@ -32,6 +43,8 @@ public final class DoctorView {
     }
 
     private static final Map<UUID, View> VIEWS = new ConcurrentHashMap<>();
+    /** Тик последней отправки данных пациента каждому доктору (чтобы частые синхронизации не заваливали канал). */
+    private static final Map<UUID, Long> LAST_PUSH = new ConcurrentHashMap<>();
 
     private DoctorView() {
     }
@@ -43,6 +56,20 @@ public final class DoctorView {
         }
         ServerPlayer p = doctor.server.getPlayerList().getPlayer(v.patient());
         return p != null && p.isAlive() ? p : null;
+    }
+
+    /** Доктора, которые сейчас смотрят этого пациента. */
+    public static List<ServerPlayer> doctorsOf(ServerPlayer patient) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (Map.Entry<UUID, View> e : VIEWS.entrySet()) {
+            if (e.getValue().patient().equals(patient.getUUID())) {
+                ServerPlayer d = patient.server.getPlayerList().getPlayer(e.getKey());
+                if (d != null) {
+                    out.add(d);
+                }
+            }
+        }
+        return out;
     }
 
     /** Лечит ли healer именно этого пациента из его панели. */
@@ -57,41 +84,56 @@ public final class DoctorView {
 
     public static void begin(ServerPlayer doctor, ServerPlayer patient) {
         VIEWS.put(doctor.getUUID(), new View(patient.getUUID(), doctor.server.getTickCount()));
+        pushPatient(doctor, patient); // данные должны прийти раньше, чем откроется панель
         ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), new S2CDoctorViewPacket(true, patient.getGameProfile().getName()));
-        DoomedDataUtil.sync(doctor);
+        CoopPanels.pushBusy(patient);
     }
 
     public static void end(ServerPlayer doctor, boolean tellClient) {
+        ServerPlayer patient = patientOf(doctor);
         if (VIEWS.remove(doctor.getUUID()) == null) {
             return;
+        }
+        if (patient != null) {
+            CoopPanels.cursorsGone(doctor, patient);
         }
         if (tellClient) {
             ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), new S2CDoctorViewPacket(false, ""));
         }
-        DoomedDataUtil.sync(doctor); // вернуть клиенту доктора его собственные данные
     }
 
     public static void forget(UUID doctor) {
         VIEWS.remove(doctor);
+        LAST_PUSH.remove(doctor);
+    }
+
+    /** Отправляет доктору текущие данные пациента (клиент держит их отдельно от данных самого доктора). */
+    private static void pushPatient(ServerPlayer doctor, ServerPlayer patient) {
+        DoomedData pd = DoomedDataUtil.get(patient).orElse(null);
+        if (pd == null) {
+            return;
+        }
+        LAST_PUSH.put(doctor.getUUID(), (long) doctor.server.getTickCount());
+        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), S2CCoopPacket.marker(S2CCoopPacket.Kind.PATIENT_BEGIN));
+        REENTRY.set(Boolean.TRUE);
+        try {
+            DoomedNetwork.syncTo(doctor, pd);
+        } finally {
+            REENTRY.set(Boolean.FALSE);
+        }
+        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), S2CCoopPacket.marker(S2CCoopPacket.Kind.PATIENT_END));
     }
 
     /** Doomed только что синхронизировал пациента (после любого лечения): сразу обновляем панель у его докторов. */
     public static void onPatientSynced(ServerPlayer patient) {
-        if (VIEWS.isEmpty() || REENTRY.get() || PUSHING.get()) {
+        if (VIEWS.isEmpty() || REENTRY.get()) {
             return;
         }
-        PUSHING.set(Boolean.TRUE);
-        try {
-            for (Map.Entry<UUID, View> e : VIEWS.entrySet()) {
-                if (e.getValue().patient().equals(patient.getUUID())) {
-                    ServerPlayer doctor = patient.server.getPlayerList().getPlayer(e.getKey());
-                    if (doctor != null) {
-                        DoomedDataUtil.sync(doctor);
-                    }
-                }
+        long now = patient.server.getTickCount();
+        for (ServerPlayer doctor : doctorsOf(patient)) {
+            if (now - LAST_PUSH.getOrDefault(doctor.getUUID(), -10L) >= 2L) {
+                pushPatient(doctor, patient);
             }
-        } finally {
-            PUSHING.set(Boolean.FALSE);
         }
     }
 
@@ -108,6 +150,61 @@ public final class DoctorView {
             end(doctor, true);
             return;
         }
-        DoomedDataUtil.sync(doctor);
+        pushPatient(doctor, patient);
+    }
+
+    // ---------- кнопки панели доктора ----------
+
+    private static ServerPlayer reachablePatient(ServerPlayer doctor) {
+        ServerPlayer patient = patientOf(doctor);
+        if (patient == null) {
+            return null;
+        }
+        if (doctor.distanceToSqr(patient) > TREAT_DISTANCE_SQ) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.too_far"), true);
+            return null;
+        }
+        return patient;
+    }
+
+    /** Кнопка «Снаряжение»: экстренное снаряжение пациента (автопомпа, акваланг и т. п.). */
+    public static void openEquipment(ServerPlayer doctor) {
+        ServerPlayer patient = reachablePatient(doctor);
+        if (patient == null) {
+            return;
+        }
+        if (CommonConfig.doctorSkipsConsent()) {
+            DoomedBridge.openEquipment(doctor, patient, false);
+        } else {
+            ConsentGate.requestEquipment(doctor, patient);
+        }
+    }
+
+    /** Кнопка «СЛР»: сердечно-лёгочная реанимация. Как и в Doomed, нужна остановка сердца и две свободные руки. */
+    public static void startCpr(ServerPlayer doctor) {
+        ServerPlayer patient = reachablePatient(doctor);
+        DoomedData pd = patient == null ? null : DoomedDataUtil.get(patient).orElse(null);
+        if (pd == null || !pd.isActive()) {
+            return;
+        }
+        if (!pd.isInCardiacArrest()) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.cpr.no"), true);
+            return;
+        }
+        if (!doctor.getMainHandItem().isEmpty() || !doctor.getOffhandItem().isEmpty()) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.cpr.hands"), true);
+            return;
+        }
+        String busy = TreatmentLocks.acquire(doctor, patient, BodyPart.THORAX);
+        if (busy != null) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.busy", busy), true);
+            return;
+        }
+        CoopPanels.pushBusy(patient);
+        if (CprService.begin(doctor, patient, pd) && DoomedBridge.openMinigame(doctor, patient, pd, CoopTreatmentType.CPR, BodyPart.THORAX, DrugType.OPIUM)) {
+            DoomedNetwork.sendCoopNotice(patient, doctor.getGameProfile().getName(), "chest compressions");
+        } else {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.cpr.fail"), true);
+        }
     }
 }

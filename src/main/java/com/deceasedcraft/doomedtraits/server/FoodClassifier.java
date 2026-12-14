@@ -1,14 +1,23 @@
 package com.deceasedcraft.doomedtraits.server;
 
+import com.deceasedcraft.doomedtraits.config.CommonConfig;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /** Определяет, является ли предмет молочным или мясным. Списки легко дополнять. */
@@ -42,7 +51,9 @@ public final class FoodClassifier {
     // Молочное: подстроки в пути предмета ("cheeseburger", "milkshake", "goat_cheese")
     private static final String[] DAIRY_SUBSTR = {"cheese", "milk", "yogurt", "yoghurt", "dairy", "kefir", "custard", "whey"};
     // Целые слова: подстрокой нельзя ("cream" в "creamer", "butter" в "butterscotch", "cake" в "pancake"/"cupcake")
-    private static final Set<String> DAIRY_WORDS = Set.of("cream", "butter", "cake");
+    private static final Set<String> DAIRY_WORDS = Set.of(
+        "cream", "butter", "cake", "pancake", "pancakes", "blini", "crepe", "crepes", "waffle", "waffles"
+    );
     private static final String[] DAIRY_EXCLUDE_SUBSTR = {
         "coconut", "almond", "soy", "vegan", "plant", "peanut", "cocoa", "shea"
     };
@@ -65,6 +76,12 @@ public final class FoodClassifier {
         "fish", "salmon", "shrimp", "lobster", "calamari", "sushi", "sashimi", "sardine", "anchovy"
     };
     private static final Set<String> FISH_WORDS = Set.of("cod", "tuna", "crab", "squid", "trout", "herring", "eel");
+
+    /** Насколько глубоко идти по цепочке рецептов (тесто -> блины и т. п.). */
+    private static final int RECIPE_DEPTH = 3;
+    private static final Map<Item, Boolean> MADE_WITH_DAIRY = new HashMap<>();
+    private static Map<Item, List<Recipe<?>>> recipesByResult = Map.of();
+    private static RecipeManager indexed;
 
     private static final TagKey<Item> TAG_MILK = tag("forge", "milk");
     private static final TagKey<Item> TAG_MILK_BUCKETS = tag("forge", "buckets/milk");
@@ -105,6 +122,70 @@ public final class FoodClassifier {
             return false;
         }
         return !containsAnySubstring(path, DAIRY_EXCLUDE_SUBSTR) && !containsAnyWord(words, DAIRY_EXCLUDE_WORDS);
+    }
+
+    /** Молочное само по себе или приготовленное с молочным (блины, выпечка): по рецептам игры, если это включено в конфиге. */
+    public static boolean isDairy(ItemStack stack, ServerLevel level) {
+        if (isDairy(stack)) {
+            return true;
+        }
+        if (!CommonConfig.lactoseChecksRecipes()) {
+            return false;
+        }
+        indexRecipes(level);
+        return MADE_WITH_DAIRY.computeIfAbsent(stack.getItem(), i -> madeWithDairy(i, RECIPE_DEPTH));
+    }
+
+    /** Рецепты изменились (/reload): забыть кэш. */
+    public static void clearRecipeCache() {
+        indexed = null;
+    }
+
+    private static void indexRecipes(ServerLevel level) {
+        RecipeManager rm = level.getRecipeManager();
+        if (rm == indexed) {
+            return;
+        }
+        Map<Item, List<Recipe<?>>> map = new HashMap<>();
+        for (Recipe<?> r : rm.getRecipes()) {
+            try {
+                ItemStack out = r.getResultItem(level.registryAccess());
+                if (!out.isEmpty()) {
+                    map.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(r);
+                }
+            } catch (RuntimeException ignored) {
+                // нестандартный рецепт без нормального результата
+            }
+        }
+        recipesByResult = map;
+        MADE_WITH_DAIRY.clear();
+        indexed = rm;
+    }
+
+    /** Есть ли среди рецептов предмета такой, где ингредиент молочный (сам или сделанный из молочного). */
+    private static boolean madeWithDairy(Item item, int depth) {
+        if (depth == 0) {
+            return false;
+        }
+        for (Recipe<?> r : recipesByResult.getOrDefault(item, List.of())) {
+            for (Ingredient ing : r.getIngredients()) {
+                ItemStack[] options = ing.getItems();
+                if (options.length == 0) {
+                    continue;
+                }
+                boolean allDairy = true;
+                for (ItemStack o : options) {
+                    if (!isDairy(o) && !madeWithDairy(o.getItem(), depth - 1)) {
+                        allDairy = false;
+                        break;
+                    }
+                }
+                if (allDairy) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean isMeat(ItemStack stack) {

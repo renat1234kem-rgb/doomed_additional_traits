@@ -27,7 +27,8 @@
   "client": [
     "TraitSelectScreenAccessor",
     "ClientDoomedDataMixin",
-    "TraitSelectScreenMixin"
+    "TraitSelectScreenMixin",
+    "StatusPanelScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

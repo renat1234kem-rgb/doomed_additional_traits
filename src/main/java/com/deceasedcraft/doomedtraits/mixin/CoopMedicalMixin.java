@@ -1,12 +1,15 @@
 package com.deceasedcraft.doomedtraits.mixin;
 
+import com.deceasedcraft.doomedtraits.server.CoopPanels;
 import com.deceasedcraft.doomedtraits.server.DoctorView;
+import com.deceasedcraft.doomedtraits.server.TreatmentLocks;
 import net.mattlives.doomedmatu.body.BodyPart;
 import net.mattlives.doomedmatu.body.CoopMedical;
 import net.mattlives.doomedmatu.body.CoopTreatmentType;
 import net.mattlives.doomedmatu.body.TreatmentKind;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,6 +38,32 @@ public abstract class CoopMedicalMixin {
         return pd != null && pd.isActive() && startTreatment(doctor, patient, pd, doctor.getMainHandItem(), part);
     }
 
+    /**
+     * Эту часть тела уже лечит другой игрок? Тогда не даём начать (и сообщаем кто). Иначе занимаем её за healer-ом.
+     * Работает для любого лечения другого игрока и для самолечения из панели.
+     */
+    private static boolean doomedtraitsadd$busy(ServerPlayer healer, ServerPlayer patient, BodyPart part) {
+        String who = TreatmentLocks.acquire(healer, patient, part);
+        if (who != null) {
+            healer.displayClientMessage(Component.translatable("doomed_traits_additions.busy", who), true);
+            return true;
+        }
+        if (part != null) {
+            CoopPanels.pushBusy(patient);
+        }
+        return false;
+    }
+
+    /** Лечение предметом из руки (в том числе из панели доктора) начинается только если часть тела свободна. */
+    @Inject(method = "startTreatment", at = @At("HEAD"), cancellable = true, remap = false)
+    private static void doomedtraitsadd$lockStart(
+        ServerPlayer healer, ServerPlayer patient, DoomedData pd, ItemStack held, BodyPart aimed, CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (doomedtraitsadd$busy(healer, patient, aimed)) {
+            cir.setReturnValue(true);
+        }
+    }
+
     @Inject(method = "beginSelfTreatment", at = @At("HEAD"), cancellable = true, remap = false)
     private static void doomedtraitsadd$treatPatient(
         ServerPlayer player, CoopTreatmentType type, BodyPart part, boolean force, CallbackInfoReturnable<Boolean> cir
@@ -42,6 +71,8 @@ public abstract class CoopMedicalMixin {
         ServerPlayer patient = DoctorView.patientOf(player);
         if (patient != null) {
             cir.setReturnValue(doomedtraitsadd$treat(player, patient, part));
+        } else if (doomedtraitsadd$busy(player, player, part)) {
+            cir.setReturnValue(true);
         }
     }
 
@@ -55,6 +86,8 @@ public abstract class CoopMedicalMixin {
         if (patient != null) {
             doomedtraitsadd$treat(player, patient, part);
             ci.cancel();
+        } else if (doomedtraitsadd$busy(player, player, part)) {
+            ci.cancel();
         }
     }
 
@@ -67,6 +100,8 @@ public abstract class CoopMedicalMixin {
         ServerPlayer patient = DoctorView.patientOf(player);
         if (patient != null) {
             cir.setReturnValue(doomedtraitsadd$treat(player, patient, part));
+        } else if (doomedtraitsadd$busy(player, player, part)) {
+            cir.setReturnValue(true);
         }
     }
 
@@ -74,7 +109,17 @@ public abstract class CoopMedicalMixin {
     private static void doomedtraitsadd$resolve(ServerPlayer healer, int patientId, CallbackInfoReturnable<ServerPlayer> cir) {
         ServerPlayer patient = DoctorView.patientOf(healer);
         if (patient != null && (patientId < 0 || patientId == healer.getId())) {
+            TreatmentLocks.touch(healer, patient);
             cir.setReturnValue(patient);
+        }
+    }
+
+    /** Любое действие лечения идёт через resolvePatient: пока оно продолжается, часть тела остаётся занятой. */
+    @Inject(method = "resolvePatient", at = @At("RETURN"), remap = false)
+    private static void doomedtraitsadd$keepLock(ServerPlayer healer, int patientId, CallbackInfoReturnable<ServerPlayer> cir) {
+        ServerPlayer patient = cir.getReturnValue();
+        if (patient != null) {
+            TreatmentLocks.touch(healer, patient);
         }
     }
 

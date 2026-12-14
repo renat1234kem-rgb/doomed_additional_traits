@@ -1,5 +1,6 @@
 package com.deceasedcraft.doomedtraits.net;
 
+import com.deceasedcraft.doomedtraits.server.CoopPanels;
 import com.deceasedcraft.doomedtraits.server.DoctorView;
 import com.deceasedcraft.doomedtraits.server.PettingManager;
 import com.deceasedcraft.doomedtraits.server.SchizoManager;
@@ -20,28 +21,51 @@ public final class C2SActionPacket {
         /** Результат мини-игры поглаживания (flag = успех). */
         PET_RESULT,
         /** Результат события «оружие у виска» (flag = успел). */
-        GUN_RESULT
+        GUN_RESULT,
+        /** Игрок открыл / закрыл панель здоровья. */
+        PANEL_OPEN,
+        PANEL_CLOSE,
+        /** Положение курсора на открытой панели (a, b: координаты холста панели). */
+        CURSOR,
+        /** Доктор: открыть экстренное снаряжение пациента. */
+        EQUIPMENT,
+        /** Доктор: начать СЛР пациенту. */
+        CPR
     }
 
     private final Action action;
     private final boolean flag;
+    private final float a;
+    private final float b;
 
     public C2SActionPacket(Action action) {
-        this(action, false);
+        this(action, false, 0.0F, 0.0F);
     }
 
     public C2SActionPacket(Action action, boolean flag) {
+        this(action, flag, 0.0F, 0.0F);
+    }
+
+    public C2SActionPacket(Action action, float a, float b) {
+        this(action, false, a, b);
+    }
+
+    private C2SActionPacket(Action action, boolean flag, float a, float b) {
         this.action = action;
         this.flag = flag;
+        this.a = a;
+        this.b = b;
     }
 
     public static void encode(C2SActionPacket p, FriendlyByteBuf buf) {
         buf.writeEnum(p.action);
         buf.writeBoolean(p.flag);
+        buf.writeFloat(p.a);
+        buf.writeFloat(p.b);
     }
 
     public static C2SActionPacket decode(FriendlyByteBuf buf) {
-        return new C2SActionPacket(buf.readEnum(Action.class), buf.readBoolean());
+        return new C2SActionPacket(buf.readEnum(Action.class), buf.readBoolean(), buf.readFloat(), buf.readFloat());
     }
 
     public static void handle(C2SActionPacket p, Supplier<NetworkEvent.Context> ctx) {
@@ -56,6 +80,11 @@ public final class C2SActionPacket {
                 case HIT_FRIEND -> PettingManager.hitFriend(sp);
                 case PET_RESULT -> PettingManager.result(sp, p.flag);
                 case GUN_RESULT -> SchizoManager.gunResolved(sp, p.flag);
+                case PANEL_OPEN -> CoopPanels.setOpen(sp, true);
+                case PANEL_CLOSE -> CoopPanels.setOpen(sp, false);
+                case CURSOR -> CoopPanels.cursor(sp, p.a, p.b);
+                case EQUIPMENT -> DoctorView.openEquipment(sp);
+                case CPR -> DoctorView.startCpr(sp);
             }
         });
         ctx.get().setPacketHandled(true);

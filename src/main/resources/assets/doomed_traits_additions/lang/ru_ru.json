@@ -58,7 +58,7 @@
   "doomed_traits_additions.patient": "ПАЦИЕНТ: %s",
   "doomed_traits_additions.trait.doctor.title": "Доктор",
   "doomed_traits_additions.trait.doctor.blurb": "Чужие раны для тебя как свои.",
-  "doomed_traits_additions.trait.doctor.effect": "ПКМ по игроку (предмет в руке не нужен) открывает его точную панель здоровья: лечи и оперируй как со своей. Кнопки внизу панели: экстренное снаряжение и СЛР. Если часть тела уже лечит другой, она помечена значком; курсор напарника виден, если у него тоже открыта панель. Shift + ПКМ оставляет обычное взаимодействие Doomed.",
+  "doomed_traits_additions.trait.doctor.effect": "ПКМ по игроку (предмет в руке не нужен) открывает его точную панель здоровья: лечи и оперируй как со своей. Кнопки внизу панели: экстренное снаряжение, СЛР и «Дать предмет» (таблетка, еда или питьё из руки пациенту без сознания). Если часть тела уже лечит другой, она помечена значком; курсор напарника виден, если у него тоже открыта панель.",
   "doomed_traits_additions.pet.title": "Погладить друга",
   "doomed_traits_additions.pet.hint": "Зажми ЛКМ и води рукой по голове",
   "doomed_traits_additions.pet.done": "Мур-р...",
@@ -69,5 +69,12 @@
   "doomed_traits_additions.cpr.no": "СЛР нужна только при остановке сердца.",
   "doomed_traits_additions.cpr.hands": "Для СЛР освободи обе руки.",
   "doomed_traits_additions.cpr.fail": "Сейчас сделать СЛР нельзя.",
-  "doomed_traits_additions.too_far": "Подойди ближе к пациенту."
+  "doomed_traits_additions.too_far": "Подойди ближе к пациенту.",
+  "doomed_traits_additions.doctor.feed": "Дать предмет",
+  "doomed_traits_additions.feed.awake": "Пациент в сознании: пусть принимает сам.",
+  "doomed_traits_additions.feed.item": "Возьми в руку то, что нужно дать: таблетку, еду или питьё.",
+  "doomed_traits_additions.feed.fail": "Этот предмет так дать нельзя.",
+  "doomed_traits_additions.hands": "Для этого освободи обе руки.",
+  "doomed_traits_additions.nothing_to_extract": "Здесь нечего вытаскивать.",
+  "doomed_traits_additions.too_painful": "Слишком больно: сначала обезбольте эту часть тела."
 }

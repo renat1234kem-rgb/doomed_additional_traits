@@ -1,8 +1,14 @@
 package com.deceasedcraft.doomedtraits.mixin;
 
 import com.deceasedcraft.doomedtraits.client.ClientCoop;
+import com.deceasedcraft.doomedtraits.client.ClientDoctor;
 import com.deceasedcraft.doomedtraits.client.PatientSwap;
+import net.mattlives.doomedmatu.body.BodyPart;
+import net.mattlives.doomedmatu.body.CoopTreatmentType;
+import net.mattlives.doomedmatu.client.screen.DirectPressureScreen;
+import net.mattlives.doomedmatu.client.screen.DoomedScreen;
 import net.mattlives.doomedmatu.client.screen.StatusPanelScreen;
+import net.mattlives.doomedmatu.network.DoomedNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +23,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = StatusPanelScreen.class, remap = false)
 public abstract class StatusPanelScreenMixin {
+
+    /**
+     * Давление на рану в панели открывает экран «для себя» без разрешения. Доктору вместо него просим сервер
+     * открыть давление на рану пациента.
+     */
+    @Inject(method = "openOverlay", at = @At("HEAD"), cancellable = true, remap = false)
+    private void doomedtraitsadd$pressureOnPatient(DoomedScreen overlay, CallbackInfo ci) {
+        if (ClientDoctor.isViewing() && overlay instanceof DirectPressureScreen) {
+            BodyPart part = ClientCoop.pressurePart(overlay);
+            if (part != null) {
+                DoomedNetwork.sendBeginTreatment(CoopTreatmentType.PRESSURE, part);
+                ci.cancel();
+            }
+        }
+    }
 
     @Inject(method = "renderDoomed", at = @At("HEAD"), remap = false)
     private void doomedtraitsadd$doomedStart(GuiGraphics gg, float hx, float hy, float partialTick, CallbackInfo ci) {

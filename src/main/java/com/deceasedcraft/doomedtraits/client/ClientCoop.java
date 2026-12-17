@@ -41,6 +41,7 @@ public final class ClientCoop {
     private static final int BTN_H = 12;
     private static final int EQUIP_W = 84;
     private static final int CPR_W = 44;
+    private static final int FEED_W = 84;
     private static final int GAP = 6;
 
     private static float handX;
@@ -79,7 +80,7 @@ public final class ClientCoop {
                 BUSY.clear();
                 BUSY.putAll(p.busy);
             }
-            case PATIENT_BEGIN -> PatientSwap.beginIncoming();
+            case PATIENT_BEGIN -> PatientSwap.beginIncoming(p.entityId);
             case PATIENT_END -> PatientSwap.endIncoming();
         }
     }
@@ -152,13 +153,18 @@ public final class ClientCoop {
     }
 
     private static int[] equipRect() {
-        int x = (panelW - (EQUIP_W + GAP + CPR_W)) / 2;
+        int x = (panelW - (EQUIP_W + GAP + CPR_W + GAP + FEED_W)) / 2;
         return new int[] {x, panelH - 14, EQUIP_W, BTN_H};
     }
 
     private static int[] cprRect() {
         int[] e = equipRect();
         return new int[] {e[0] + EQUIP_W + GAP, e[1], CPR_W, BTN_H};
+    }
+
+    private static int[] feedRect() {
+        int[] c = cprRect();
+        return new int[] {c[0] + CPR_W + GAP, c[1], FEED_W, BTN_H};
     }
 
     private static boolean inside(int[] r, double x, double y) {
@@ -213,6 +219,18 @@ public final class ClientCoop {
             boolean cprReady = ClientDoomedData.isInCardiacArrest();
             button(gg, font, equipRect(), Component.translatable("doomed_traits_additions.doctor.equipment"), true, inside(equipRect(), mx, my));
             button(gg, font, cprRect(), Component.translatable("doomed_traits_additions.doctor.cpr"), cprReady, cprReady && inside(cprRect(), mx, my));
+            button(gg, font, feedRect(), Component.translatable("doomed_traits_additions.doctor.feed"), true, inside(feedRect(), mx, my));
+        }
+    }
+
+    /** Часть тела, на которую пользователь собирался давить (поле part у DirectPressureScreen). */
+    public static BodyPart pressurePart(Object pressureScreen) {
+        try {
+            java.lang.reflect.Field f = pressureScreen.getClass().getDeclaredField("part");
+            f.setAccessible(true);
+            return (BodyPart) f.get(pressureScreen);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
         }
     }
 
@@ -226,6 +244,8 @@ public final class ClientCoop {
             action = C2SActionPacket.Action.EQUIPMENT;
         } else if (inside(cprRect(), x, y)) {
             action = C2SActionPacket.Action.CPR;
+        } else if (inside(feedRect(), x, y)) {
+            action = C2SActionPacket.Action.FEED;
         } else {
             return false;
         }

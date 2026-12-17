@@ -31,8 +31,15 @@ public final class S2CCoopPacket {
     public final float x;
     public final float y;
     public final Map<BodyPart, String> busy;
+    /** PATIENT_BEGIN: id сущности пациента (по нему лежат его раны и визуальные данные). */
+    public final int entityId;
 
     private S2CCoopPacket(Kind kind, UUID id, String name, float x, float y, Map<BodyPart, String> busy) {
+        this(kind, id, name, x, y, busy, -1);
+    }
+
+    private S2CCoopPacket(Kind kind, UUID id, String name, float x, float y, Map<BodyPart, String> busy, int entityId) {
+        this.entityId = entityId;
         this.kind = kind;
         this.id = id;
         this.name = name;
@@ -51,6 +58,10 @@ public final class S2CCoopPacket {
 
     public static S2CCoopPacket busy(Map<BodyPart, String> busy) {
         return new S2CCoopPacket(Kind.BUSY, new UUID(0L, 0L), "", 0.0F, 0.0F, busy);
+    }
+
+    public static S2CCoopPacket patientBegin(int entityId) {
+        return new S2CCoopPacket(Kind.PATIENT_BEGIN, new UUID(0L, 0L), "", 0.0F, 0.0F, Map.of(), entityId);
     }
 
     public static S2CCoopPacket marker(Kind kind) {
@@ -74,6 +85,7 @@ public final class S2CCoopPacket {
                     buf.writeUtf(who);
                 });
             }
+            case PATIENT_BEGIN -> buf.writeVarInt(p.entityId);
             default -> {
             }
         }
@@ -99,6 +111,9 @@ public final class S2CCoopPacket {
                     }
                 }
                 return busy(m);
+            }
+            case PATIENT_BEGIN -> {
+                return patientBegin(buf.readVarInt());
             }
             default -> {
                 return marker(kind);

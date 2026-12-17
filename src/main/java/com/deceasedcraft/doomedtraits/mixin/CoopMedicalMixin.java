@@ -2,13 +2,19 @@ package com.deceasedcraft.doomedtraits.mixin;
 
 import com.deceasedcraft.doomedtraits.server.CoopPanels;
 import com.deceasedcraft.doomedtraits.server.DoctorView;
+import com.deceasedcraft.doomedtraits.server.DoomedBridge;
 import com.deceasedcraft.doomedtraits.server.TreatmentLocks;
 import net.mattlives.doomedmatu.body.BodyPart;
 import net.mattlives.doomedmatu.body.CoopMedical;
 import net.mattlives.doomedmatu.body.CoopTreatmentType;
+import net.mattlives.doomedmatu.body.DrugType;
+import net.mattlives.doomedmatu.body.LimbData;
 import net.mattlives.doomedmatu.body.TreatmentKind;
+import net.mattlives.doomedmatu.body.TreatmentService;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
+import net.mattlives.doomedmatu.network.DoomedNetwork;
+import net.mattlives.doomedmatu.registry.DoomedItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +36,45 @@ public abstract class CoopMedicalMixin {
     @Shadow(remap = false)
     private static boolean startTreatment(ServerPlayer healer, ServerPlayer patient, DoomedData pd, ItemStack held, BodyPart aimed) {
         throw new AssertionError();
+    }
+
+    /** Действие из панели доктора: давление и извлечение стрел/осколков руками (Doomed умеет это только для себя), остальное предметом из руки. */
+    private static boolean doomedtraitsadd$treatType(ServerPlayer doctor, ServerPlayer patient, CoopTreatmentType type, BodyPart part) {
+        DoomedData pd = DoomedDataUtil.get(patient).orElse(null);
+        if (pd == null || !pd.isActive()) {
+            return false;
+        }
+        boolean extract = type == CoopTreatmentType.EXTRACT_ARROW || type == CoopTreatmentType.REMOVE_SHRAPNEL;
+        if (type != CoopTreatmentType.PRESSURE && !(extract && !doctor.getMainHandItem().is(DoomedItems.TWEEZERS.get()))) {
+            return startTreatment(doctor, patient, pd, doctor.getMainHandItem(), part);
+        }
+        if (doomedtraitsadd$busy(doctor, patient, part)) {
+            return true;
+        }
+        LimbData limb = pd.getLimb(part);
+        if (type == CoopTreatmentType.PRESSURE) {
+            if (limb.getBleed() <= 0.0F) {
+                return true;
+            }
+            if (!doctor.getMainHandItem().isEmpty() || !doctor.getOffhandItem().isEmpty()) {
+                doctor.displayClientMessage(Component.translatable("doomed_traits_additions.hands"), true);
+                return true;
+            }
+            DoomedBridge.openMinigame(doctor, patient, pd, type, part, DrugType.OPIUM);
+            DoomedNetwork.sendCoopNotice(patient, doctor.getGameProfile().getName(), "direct pressure");
+            return true;
+        }
+        boolean arrow = type == CoopTreatmentType.EXTRACT_ARROW;
+        if (arrow ? !limb.hasArrow() : limb.getShrapnel() <= 0) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.nothing_to_extract"), true);
+            return true;
+        }
+        if (!arrow && !TreatmentService.canRemoveShrapnelAtPain(limb.getPain())) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.too_painful"), true);
+            return true;
+        }
+        DoomedBridge.openMinigame(doctor, patient, pd, type, part, DrugType.OPIUM);
+        return true;
     }
 
     /** Применить предмет из главной руки доктора к части тела его пациента. */
@@ -70,7 +115,7 @@ public abstract class CoopMedicalMixin {
     ) {
         ServerPlayer patient = DoctorView.patientOf(player);
         if (patient != null) {
-            cir.setReturnValue(doomedtraitsadd$treat(player, patient, part));
+            cir.setReturnValue(doomedtraitsadd$treatType(player, patient, type, part));
         } else if (doomedtraitsadd$busy(player, player, part)) {
             cir.setReturnValue(true);
         }

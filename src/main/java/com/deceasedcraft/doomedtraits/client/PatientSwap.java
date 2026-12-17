@@ -6,7 +6,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.mattlives.doomedmatu.client.ClientDoomedData;
+import net.mattlives.doomedmatu.client.ClientProstheticStore;
+import net.mattlives.doomedmatu.client.ClientWoundStore;
+import net.minecraft.client.Minecraft;
 
 /**
  * Данные пациента на клиенте доктора. ClientDoomedData у Doomed хранится в статических полях, поэтому «вторую копию»
@@ -24,7 +28,70 @@ public final class PatientSwap {
     /** Идёт приём данных пациента: ClientDoomedData временно содержит их, свои лежат в incomingOwn. */
     private static Object[] incomingOwn;
 
+    /** Хранилища Doomed, где данные лежат по id сущности: раны, ампутации, визуал тела. Панель читает их по id самого игрока. */
+    private static final List<Map<Integer, Object>> STORES = stores();
+    private static int patientEntityId = Integer.MIN_VALUE;
+    private static Object[] ownEntries;
+    private static int swappedId;
+
     private PatientSwap() {
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<Integer, Object>> stores() {
+        List<Map<Integer, Object>> list = new ArrayList<>();
+        try {
+            for (Class<?> c : new Class<?>[] {ClientWoundStore.class, ClientProstheticStore.class}) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (Modifier.isStatic(f.getModifiers()) && Map.class.isAssignableFrom(f.getType())) {
+                        f.setAccessible(true);
+                        list.add((Map<Integer, Object>) f.get(null));
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            fail(e);
+        }
+        return list;
+    }
+
+    private static void swapStoresIn() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || patientEntityId == Integer.MIN_VALUE || patientEntityId == mc.player.getId()) {
+            ownEntries = null;
+            return;
+        }
+        swappedId = mc.player.getId();
+        ownEntries = new Object[STORES.size()];
+        for (int i = 0; i < STORES.size(); i++) {
+            Map<Integer, Object> m = STORES.get(i);
+            ownEntries[i] = m.get(swappedId);
+            Object p = m.get(patientEntityId);
+            if (p != null) {
+                m.put(swappedId, p);
+            } else {
+                m.remove(swappedId);
+            }
+        }
+    }
+
+    private static void swapStoresOut() {
+        if (ownEntries == null) {
+            return;
+        }
+        for (int i = 0; i < STORES.size(); i++) {
+            if (ownEntries[i] != null) {
+                STORES.get(i).put(swappedId, ownEntries[i]);
+            } else {
+                STORES.get(i).remove(swappedId);
+            }
+        }
+        ownEntries = null;
+    }
+
+    /** Сейчас панели подставлены данные пациента (глобальные эффекты в это время обновлять нельзя). */
+    public static boolean isActive() {
+        return depth > 0;
     }
 
     private static Field[] fields() {
@@ -88,7 +155,8 @@ public final class PatientSwap {
 
     // ---------- приём данных пациента от сервера (между маркерами) ----------
 
-    public static void beginIncoming() {
+    public static void beginIncoming(int entityId) {
+        patientEntityId = entityId;
         if (!broken && incomingOwn == null) {
             incomingOwn = capture();
         }
@@ -113,6 +181,7 @@ public final class PatientSwap {
         if (depth++ == 0) {
             own = capture();
             restore(patient);
+            swapStoresIn();
         }
     }
 
@@ -120,6 +189,7 @@ public final class PatientSwap {
         if (depth > 0 && --depth == 0) {
             restore(own);
             own = null;
+            swapStoresOut();
         }
     }
 
@@ -131,6 +201,7 @@ public final class PatientSwap {
                 restore(own);
                 own = null;
             }
+            swapStoresOut();
         }
     }
 
@@ -141,5 +212,6 @@ public final class PatientSwap {
             incomingOwn = null;
         }
         patient = null;
+        patientEntityId = Integer.MIN_VALUE;
     }
 }

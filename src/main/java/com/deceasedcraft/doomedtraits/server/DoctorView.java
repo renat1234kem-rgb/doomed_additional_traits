@@ -19,8 +19,19 @@ import net.mattlives.doomedmatu.body.DrugType;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.mattlives.doomedmatu.capability.DoomedDataUtil;
 import net.mattlives.doomedmatu.network.DoomedNetwork;
+import net.mattlives.doomedmatu.item.AntibioticItem;
+import net.mattlives.doomedmatu.item.BraingrowItem;
+import net.mattlives.doomedmatu.item.DrinkItem;
+import net.mattlives.doomedmatu.item.MedDrinkItem;
+import net.mattlives.doomedmatu.item.MindwipeItem;
+import net.mattlives.doomedmatu.item.RevivolItem;
+import net.mattlives.doomedmatu.item.SuppressantItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
 import net.minecraftforge.network.PacketDistributor;
 
 /**
@@ -114,13 +125,16 @@ public final class DoctorView {
             return;
         }
         LAST_PUSH.put(doctor.getUUID(), (long) doctor.server.getTickCount());
-        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), S2CCoopPacket.marker(S2CCoopPacket.Kind.PATIENT_BEGIN));
+        ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), S2CCoopPacket.patientBegin(patient.getId()));
         REENTRY.set(Boolean.TRUE);
         try {
             DoomedNetwork.syncTo(doctor, pd);
         } finally {
             REENTRY.set(Boolean.FALSE);
         }
+        // Раны и визуальные данные пациента приходят под его собственным id, а не под id доктора
+        DoomedNetwork.sendExtractionWoundSnapshot(doctor, patient, pd);
+        DoomedNetwork.sendProstheticVisualTo(doctor, patient, pd);
         ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), S2CCoopPacket.marker(S2CCoopPacket.Kind.PATIENT_END));
     }
 
@@ -178,6 +192,44 @@ public final class DoctorView {
         } else {
             ConsentGate.requestEquipment(doctor, patient);
         }
+    }
+
+    /** Кнопка «Дать»: предмет из руки доктора (таблетка, еда, питьё) пациенту, который без сознания. */
+    public static void feed(ServerPlayer doctor) {
+        ServerPlayer patient = reachablePatient(doctor);
+        if (patient == null) {
+            return;
+        }
+        if (!ConsentGate.cannotAnswer(patient)) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.feed.awake"), true);
+            return;
+        }
+        ItemStack stack = doctor.getMainHandItem();
+        UseAnim anim = stack.getUseAnimation();
+        Item item = stack.getItem();
+        boolean giveable = !stack.isEmpty() && (stack.isEdible() || anim == UseAnim.EAT || anim == UseAnim.DRINK
+            || item instanceof AntibioticItem || item instanceof BraingrowItem || item instanceof MindwipeItem
+            || item instanceof SuppressantItem || item instanceof RevivolItem || item instanceof MedDrinkItem || item instanceof DrinkItem);
+        if (!giveable) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.feed.item"), true);
+            return;
+        }
+        int before = stack.getCount();
+        String name = stack.getHoverName().getString();
+        ItemStack result = stack.finishUsingItem(patient.level(), patient);
+        if (result == stack && stack.getCount() == before) {
+            doctor.displayClientMessage(Component.translatable("doomed_traits_additions.feed.fail"), true);
+            return;
+        }
+        if (result != stack) { // осталась тара (бутылка и т. п.)
+            if (stack.isEmpty()) {
+                doctor.setItemInHand(InteractionHand.MAIN_HAND, result);
+            } else if (!doctor.getInventory().add(result)) {
+                doctor.drop(result, false);
+            }
+        }
+        DoomedDataUtil.sync(patient);
+        DoomedNetwork.sendCoopNotice(patient, doctor.getGameProfile().getName(), name);
     }
 
     /** Кнопка «СЛР»: сердечно-лёгочная реанимация. Как и в Doomed, нужна остановка сердца и две свободные руки. */

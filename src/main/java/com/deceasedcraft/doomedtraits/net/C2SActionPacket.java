@@ -30,7 +30,9 @@ public final class C2SActionPacket {
         /** Доктор: открыть экстренное снаряжение пациента. */
         EQUIPMENT,
         /** Доктор: начать СЛР пациенту. */
-        CPR
+        CPR,
+        /** Доктор: дать пациенту без сознания предмет из руки (таблетку, еду, питьё). */
+        FEED
     }
 
     private final Action action;
@@ -85,6 +87,7 @@ public final class C2SActionPacket {
                 case CURSOR -> CoopPanels.cursor(sp, p.a, p.b);
                 case EQUIPMENT -> DoctorView.openEquipment(sp);
                 case CPR -> DoctorView.startCpr(sp);
+                case FEED -> DoctorView.feed(sp);
             }
         });
         ctx.get().setPacketHandled(true);

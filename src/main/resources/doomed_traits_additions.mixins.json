@@ -28,7 +28,9 @@
     "TraitSelectScreenAccessor",
     "ClientDoomedDataMixin",
     "TraitSelectScreenMixin",
-    "StatusPanelScreenMixin"
+    "StatusPanelScreenMixin",
+    "DeathFxMixin",
+    "ClientHurtFxMixin"
   ],
   "injectors": {
     "defaultRequire": 1

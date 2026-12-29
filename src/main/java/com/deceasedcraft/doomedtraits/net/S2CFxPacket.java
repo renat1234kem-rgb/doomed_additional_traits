@@ -16,7 +16,8 @@ public final class S2CFxPacket {
     public static final int SHAKE = 4;
     public static final int HEAD_SNAP = 5;
     public static final int FAKE_VITALS = 6;
-    public static final int GUN = 7;
+    /** Открыть мини-игру: arg = номер QteType, duration = сколько тиков на неё. */
+    public static final int QTE = 7;
     public static final int BLACKOUT = 8;
     /** Локальный (не позиционный) звук: str = id звука, arg = громкость в %, duration = через сколько тиков оборвать (0 = целиком). */
     public static final int SOUND = 9;
@@ -35,6 +36,10 @@ public final class S2CFxPacket {
     public static final int DEATH_CLOSE = 18;
     /** Сбросить все наши эффекты (после /doomedheal, респауна и т. п.). */
     public static final int CLEAR_ALL = 19;
+    /** Тень за спиной: arg = с какой стороны (-1 слева, 1 справа). */
+    public static final int SHADOW = 20;
+    /** Ноги бегут сами; остановиться можно, удерживая Shift. */
+    public static final int PANIC_RUN = 21;
 
     private final int type;
     private final int duration;

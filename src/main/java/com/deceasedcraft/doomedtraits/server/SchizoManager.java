@@ -2,15 +2,18 @@ package com.deceasedcraft.doomedtraits.server;
 
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
-import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.net.ModNet;
+import com.deceasedcraft.doomedtraits.net.QteType;
+import com.deceasedcraft.doomedtraits.config.CommonConfig;
 import com.deceasedcraft.doomedtraits.net.S2CFxPacket;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -29,6 +32,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
@@ -38,23 +42,25 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * Хардкорная шизофрения: каждые 2-10 минут случайная галлюцинация из таблицы ниже (сумма шансов = 100).
- * Интервал короче при сильном повреждении мозга (1-6 мин) и длиннее при настроении выше 20 (6-15 мин).
+ * Хардкорная шизофрения: случайные галлюцинации из таблицы ниже (число = вес).
+ * Промежуток 1,5-8 минут (настраивается в конфиге). Чем сильнее повреждён мозг, тем короче (до 55%), при хорошем
+ * настроении ближе к верхней границе. Иногда следующая галлюцинация приходит почти сразу, так что ритм не угадать.
  */
 public final class SchizoManager {
-    // ---- настройки интервала (минуты) ----
-    private static final int BASE_MIN = 2;
-    private static final int BASE_MAX = 10;
-    private static final int HURT_MIN = 1;
-    private static final int HURT_MAX = 6;
-    private static final int HAPPY_ADD_MIN = 4;
-    private static final int HAPPY_ADD_MAX = 5;
+    // ---- настройки интервала ----
+    /** Какая доля промежутка остаётся при сильном повреждении мозга. */
+    private static final double HURT_SCALE = 0.55;
     private static final float HAPPY_MOOD = 20.0F;
+    /** Шанс «эха»: следующая галлюцинация через 25-75 секунд. */
+    private static final float ECHO_CHANCE = 0.15F;
     private static final int TICKS_PER_MIN = 1200;
 
     // ---- настройки событий ----
-    private static final int GUN_REACTION_TICKS = 20;       // 1 секунда на реакцию
-    private static final int GUN_NETWORK_SLACK_TICKS = 6;
+    /** Запас на пинг при ожидании результата мини-игры. */
+    private static final int QTE_SLACK_TICKS = 30;
+    private static final int SHADOW_TICKS = 90;
+    private static final float SHADOW_TURN_DEGREES = 120.0F;
+    private static final int PANIC_RUN_TICKS = 100;
     private static final float PHANTOM_PAIN_LEVEL = 32.0F;  // «заполнить шкалу боли на ~30%»
     private static final float DEPRESSION_MOOD = -50.0F;
     private static final int FAKE_VITALS_TICKS = 60 * 20;   // минута
@@ -69,9 +75,18 @@ public final class SchizoManager {
     private record Task(long at, Consumer<ServerPlayer> run) {
     }
 
+    private record Qte(QteType type, long deadline) {
+    }
+
+    private record Shadow(float yaw, long deadline) {
+    }
+
     private static final Map<UUID, Long> NEXT = new ConcurrentHashMap<>();
     private static final Map<UUID, List<Task>> TASKS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> GUN_DEADLINE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Qte> QTES = new ConcurrentHashMap<>();
+    private static final Map<UUID, Shadow> SHADOWS = new ConcurrentHashMap<>();
+    /** Игроки, у которых сейчас идёт «эхо»: два эха подряд не бывает. */
+    private static final Set<UUID> ECHOED = ConcurrentHashMap.newKeySet();
     /** Последние сказанные другом реплики игрока: чтобы не повторяться. */
     private static final Map<UUID, Deque<String>> RECENT = new ConcurrentHashMap<>();
 
@@ -157,7 +172,7 @@ public final class SchizoManager {
         new Entry("self_harm_episode", 2, SchizoManager::selfHarm),
         new Entry("frame_25", 4, (sp, d) -> fx(sp, S2CFxPacket.IMAGE, 1, 0)),
         new Entry("phantom_sounds", 5, SchizoManager::phantomSounds),
-        new Entry("weapon_at_temple", 1, SchizoManager::weaponAtTemple),
+        new Entry("weapon_at_temple", 3, SchizoManager::weaponAtTemple),
         new Entry("sudden_dyspnea", 4, SchizoManager::dyspnea),
         new Entry("fake_vitals", 5, (sp, d) -> fx(sp, S2CFxPacket.FAKE_VITALS, FAKE_VITALS_TICKS, 0)),
         new Entry("waiter_swap", 5, SchizoManager::waiterSwap),
@@ -190,15 +205,14 @@ public final class SchizoManager {
         new Entry("falling_down", 2, SchizoManager::fallingDown),
         new Entry("followed", 2, SchizoManager::followed),
         new Entry("radio_coordinates", 2, SchizoManager::radioCoordinates),
-        new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 100, 0))
-    );
+        new Entry("blackout", 2, (sp, d) -> fx(sp, S2CFxPacket.BLACKOUT, 100, 0)),
 
-    static {
-        int sum = TABLE.stream().mapToInt(Entry::weight).sum();
-        if (sum != 100) {
-            DoomedTraitsAdditions.LOGGER.error("SchizoManager: сумма шансов {} вместо 100", sum);
-        }
-    }
+        // --- опасные ---
+        new Entry("shadow_behind", 4, SchizoManager::shadowBehind),
+        new Entry("panic_run", 3, SchizoManager::panicRun),
+        new Entry("spiders", 3, (sp, d) -> startQte(sp, d, QteType.SPIDERS)),
+        new Entry("heart_skips", 2, (sp, d) -> startQte(sp, d, QteType.HEART))
+    );
 
     private SchizoManager() {
     }
@@ -224,11 +238,7 @@ public final class SchizoManager {
             due.forEach(t -> t.run().accept(sp));
         }
 
-        Long deadline = GUN_DEADLINE.get(id);
-        if (deadline != null && now >= deadline) {
-            GUN_DEADLINE.remove(id);
-            DoomedDataUtil.get(sp).ifPresent(d -> gunShot(sp, d));
-        }
+        tickDangers(sp, id, now);
 
         if (sp.tickCount % 20 != 0) {
             return;
@@ -252,23 +262,50 @@ public final class SchizoManager {
         });
     }
 
-    private static int[] bounds(DoomedData d) {
-        float damage = 1.0F - Math.max(0.0F, Math.min(100.0F, d.getBrain())) / 100.0F;
-        float t = Math.max(0.0F, Math.min(1.0F, (damage - 0.2F) / 0.6F));
-        int lo = Math.round(BASE_MIN + (HURT_MIN - BASE_MIN) * t);
-        int hi = Math.round(BASE_MAX + (HURT_MAX - BASE_MAX) * t);
-        if (d.getMood() > HAPPY_MOOD) {
-            lo += HAPPY_ADD_MIN;
-            hi += HAPPY_ADD_MAX;
+    /** Мини-игра не пришла вовремя или игрок не обернулся на тень. */
+    private static void tickDangers(ServerPlayer sp, UUID id, long now) {
+        if (!sp.isAlive()) {
+            QTES.remove(id);
+            SHADOWS.remove(id);
+            return;
         }
-        return new int[]{lo, Math.max(lo, hi)};
+        Qte qte = QTES.get(id);
+        if (qte != null && now >= qte.deadline()) {
+            QTES.remove(id);
+            DoomedDataUtil.get(sp).ifPresent(d -> failQte(sp, d, qte.type()));
+        }
+        Shadow shadow = SHADOWS.get(id);
+        if (shadow != null) {
+            if (Math.abs(Mth.wrapDegrees(sp.getYRot() - shadow.yaw())) >= SHADOW_TURN_DEGREES) {
+                SHADOWS.remove(id);
+                hint(sp, "Ты резко оборачиваешься. Никого.");
+            } else if (now >= shadow.deadline()) {
+                SHADOWS.remove(id);
+                DoomedDataUtil.get(sp).ifPresent(d -> shadowGrabs(sp, d));
+            }
+        }
+    }
+
+    /** Нижняя и верхняя граница промежутка в минутах. */
+    private static double[] bounds(DoomedData d) {
+        float damage = 1.0F - Mth.clamp(d.getBrain(), 0.0F, 100.0F) / 100.0F;
+        float hurt = Mth.clamp((damage - 0.2F) / 0.6F, 0.0F, 1.0F);
+        double scale = 1.0 - (1.0 - HURT_SCALE) * hurt;
+        double max = CommonConfig.schizoMaxMinutes() * scale;
+        double min = Math.min(CommonConfig.schizoMinMinutes() * scale, max);
+        if (d.getMood() > HAPPY_MOOD) {
+            min += (max - min) * 0.45;
+        }
+        return new double[]{min, max};
     }
 
     static long interval(ServerPlayer sp, DoomedData d) {
-        int[] b = bounds(d);
-        long minTicks = (long) b[0] * TICKS_PER_MIN;
-        long maxTicks = (long) b[1] * TICKS_PER_MIN;
-        return minTicks + (long) (sp.getRandom().nextDouble() * (maxTicks - minTicks));
+        if (!ECHOED.remove(sp.getUUID()) && sp.getRandom().nextFloat() < ECHO_CHANCE) {
+            ECHOED.add(sp.getUUID());
+            return 20L * (25 + sp.getRandom().nextInt(51));
+        }
+        double[] b = bounds(d);
+        return (long) ((b[0] + sp.getRandom().nextDouble() * (b[1] - b[0])) * TICKS_PER_MIN);
     }
 
     private static void fire(ServerPlayer sp, DoomedData d) {
@@ -291,17 +328,20 @@ public final class SchizoManager {
         }
     }
 
-    /** Остановить текущие галлюцинации (отложенные действия, оружие у виска, подмена друга); таймер следующего события остаётся. */
+    /** Остановить текущие галлюцинации (отложенные действия, мини-игры, подмена друга); таймер следующего события остаётся. */
     public static void clearEffects(ServerPlayer sp) {
         TASKS.remove(sp.getUUID());
-        GUN_DEADLINE.remove(sp.getUUID());
+        QTES.remove(sp.getUUID());
+        SHADOWS.remove(sp.getUUID());
         FriendBridge.restore(sp, FriendBridge.FUR_ID);
     }
 
     public static void forget(UUID id) {
         NEXT.remove(id);
         TASKS.remove(id);
-        GUN_DEADLINE.remove(id);
+        QTES.remove(id);
+        SHADOWS.remove(id);
+        ECHOED.remove(id);
         RECENT.remove(id);
     }
 
@@ -434,31 +474,113 @@ public final class SchizoManager {
         return false;
     }
 
-    /** Оружие у виска: любое огнестрельное оружие в инвентаре; 2 секунды, чтобы отдёрнуть руку. */
-    private static boolean weaponAtTemple(ServerPlayer sp, DoomedData d) {
-        if (!hasFirearm(sp) || GUN_DEADLINE.containsKey(sp.getUUID())) {
+    // ---------- опасные события ----------
+
+    /** Уже идёт что-то требующее реакции, или игрок не в состоянии реагировать. */
+    private static boolean cannotReact(ServerPlayer sp, DoomedData d) {
+        return !sp.isAlive() || sp.isSleeping() || d.isDowned() || d.isNapping()
+            || QTES.containsKey(sp.getUUID()) || SHADOWS.containsKey(sp.getUUID());
+    }
+
+    private static boolean startQte(ServerPlayer sp, DoomedData d, QteType type) {
+        if (cannotReact(sp, d)) {
             return false;
         }
-        GUN_DEADLINE.put(sp.getUUID(), sp.server.getTickCount() + GUN_REACTION_TICKS + (long) GUN_NETWORK_SLACK_TICKS);
-        localSound(sp, "doomedmatu:pistol_slide_rear", 0.8F, 0);
-        return fx(sp, S2CFxPacket.GUN, GUN_REACTION_TICKS, 0);
+        QTES.put(sp.getUUID(), new Qte(type, sp.server.getTickCount() + type.ticks + (long) QTE_SLACK_TICKS));
+        return fx(sp, S2CFxPacket.QTE, type.ticks, type.ordinal());
     }
 
-    public static void gunResolved(ServerPlayer sp, boolean success) {
-        if (success && GUN_DEADLINE.remove(sp.getUUID()) != null) {
-            sp.displayClientMessage(Component.literal("Ты отдёргиваешь руку. Никакого оружия у виска не было."), true);
+    /** Оружие у виска: любое огнестрельное оружие в инвентаре. */
+    private static boolean weaponAtTemple(ServerPlayer sp, DoomedData d) {
+        if (!hasFirearm(sp) || !startQte(sp, d, QteType.GUN)) {
+            return false;
+        }
+        return localSound(sp, "doomedmatu:pistol_slide_rear", 0.8F, 0);
+    }
+
+    public static void qteResult(ServerPlayer sp, boolean success) {
+        Qte qte = QTES.remove(sp.getUUID());
+        if (qte == null) {
+            return;
+        }
+        if (!success) {
+            DoomedDataUtil.get(sp).ifPresent(d -> failQte(sp, d, qte.type()));
+            return;
+        }
+        hint(sp, switch (qte.type()) {
+            case GUN -> "Ты отдёргиваешь руку. Никакого оружия у виска не было.";
+            case SPIDERS -> "Пауки исчезают. Их не было.";
+            case HEART -> "Ритм выравнивается.";
+        });
+    }
+
+    private static void failQte(ServerPlayer sp, DoomedData d, QteType type) {
+        fx(sp, S2CFxPacket.RED_FLASH, 30, 0);
+        fx(sp, S2CFxPacket.SHAKE, 60, 0);
+        switch (type) {
+            case GUN -> {
+                // сильное (но не смертельное) ранение головы, упрощённо: урон мозгу, травма и шок
+                localSound(sp, "doomedmatu:pistolshot", 1.0F, 0);
+                d.setBrain(Math.max(35.0F, d.getBrain() - 20.0F));
+                d.addTrauma(15.0F);
+                d.addHappiness(-10.0F);
+                hint(sp, "Выстрел. Звон в ушах. Ты жив.");
+            }
+            case SPIDERS -> {
+                localSound(sp, "doomedmatu:spiderbite", 1.0F, 0);
+                d.setAdrenaline(Math.max(d.getAdrenaline(), 60.0F));
+                hurt(d, BodyPart.FOREARM_LEFT, 30.0F);
+                hurt(d, BodyPart.FOREARM_RIGHT, 30.0F);
+                d.addHappiness(-5.0F);
+                if (!sp.getMainHandItem().isEmpty()) {
+                    sp.drop(false);
+                }
+                hint(sp, "Они под кожей! Руки горят, всё валится из пальцев.");
+            }
+            case HEART -> {
+                localSound(sp, "doomedmatu:heartthump_heavy", 1.0F, 0);
+                d.setAdrenaline(100.0F);
+                d.setShock(Math.min(100.0F, d.getShock() + 25.0F));
+                if (sp.getRandom().nextFloat() < 0.35F) {
+                    d.tryStartFibrillation(true);
+                }
+                hint(sp, "Сердце сбилось с ритма!");
+            }
         }
     }
 
-    /** Не успел: сильное (но не смертельное) ранение головы. Упрощённо: урон мозгу, травма и шок. */
-    private static void gunShot(ServerPlayer sp, DoomedData d) {
-        localSound(sp, "doomedmatu:pistolshot", 1.0F, 0);
-        d.setBrain(Math.max(35.0F, d.getBrain() - 20.0F));
-        d.addTrauma(15.0F);
-        d.addHappiness(-10.0F);
-        fx(sp, S2CFxPacket.RED_FLASH, 30, 0);
-        fx(sp, S2CFxPacket.SHAKE, 60, 0);
-        hint(sp, "Выстрел. Звон в ушах. Ты жив.");
+    private static void hurt(DoomedData d, BodyPart part, float pain) {
+        d.getLimb(part).setPain(Math.max(d.getLimb(part).getPain(), pain));
+    }
+
+    /** Тень за спиной: надо успеть обернуться. */
+    private static boolean shadowBehind(ServerPlayer sp, DoomedData d) {
+        if (cannotReact(sp, d) || sp.isPassenger()) {
+            return false;
+        }
+        SHADOWS.put(sp.getUUID(), new Shadow(sp.getYRot(), sp.server.getTickCount() + (long) SHADOW_TICKS));
+        sound(sp, "doomedmatu:deep_maw_inhale", behind(sp, 2), 1.2F, 0.8F);
+        fx(sp, S2CFxPacket.SHADOW, SHADOW_TICKS, sp.getRandom().nextBoolean() ? 1 : -1);
+        return hint(sp, "Кто-то стоит прямо за тобой. Обернись!");
+    }
+
+    private static void shadowGrabs(ServerPlayer sp, DoomedData d) {
+        localSound(sp, "doomedmatu:deep_maw_scream", 0.8F, 30);
+        fallingDown(sp, d);
+        d.setAdrenaline(Math.max(d.getAdrenaline(), 70.0F));
+        hurt(d, BodyPart.THORAX, 35.0F);
+        d.addHappiness(-4.0F);
+        fx(sp, S2CFxPacket.BLACKOUT, 40, 0);
+        hint(sp, "Что-то хватает тебя сзади!");
+    }
+
+    private static boolean panicRun(ServerPlayer sp, DoomedData d) {
+        if (cannotReact(sp, d) || sp.isPassenger()) {
+            return false;
+        }
+        localSound(sp, "doomedmatu:vocal_breathless", 1.0F, 0);
+        fx(sp, S2CFxPacket.PANIC_RUN, PANIC_RUN_TICKS, 0);
+        return hint(sp, "Ноги сами несут тебя вперёд!");
     }
 
     private static boolean dyspnea(ServerPlayer sp, DoomedData d) {
@@ -660,13 +782,11 @@ public final class SchizoManager {
         return ids;
     }
 
-    public static int weightOf(String id) {
-        for (Entry e : TABLE) {
-            if (e.id().equals(id)) {
-                return e.weight();
-            }
-        }
-        return 0;
+    /** Шанс события в процентах (веса не обязаны давать в сумме 100). */
+    public static String chanceOf(String id) {
+        int total = TABLE.stream().mapToInt(Entry::weight).sum();
+        int weight = TABLE.stream().filter(e -> e.id().equals(id)).mapToInt(Entry::weight).sum();
+        return String.format(Locale.ROOT, "%.1f%%", weight * 100.0 / total);
     }
 
     /** Через сколько секунд следующее событие, или -1, если таймер не запущен. */
@@ -680,7 +800,7 @@ public final class SchizoManager {
     }
 
     public static String intervalInfo(ServerPlayer sp, DoomedData d) {
-        int[] b = bounds(d);
-        return b[0] + "-" + b[1] + " мин (мозг " + Math.round(d.getBrain()) + "%, настроение " + Math.round(d.getMood()) + ")";
+        double[] b = bounds(d);
+        return String.format(Locale.ROOT, "%.1f-%.1f мин (мозг %.0f%%, настроение %.0f)", b[0], b[1], d.getBrain(), d.getMood());
     }
 }

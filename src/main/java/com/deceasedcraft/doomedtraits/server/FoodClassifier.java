@@ -8,8 +8,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -79,9 +80,12 @@ public final class FoodClassifier {
 
     /** Насколько глубоко идти по цепочке рецептов (тесто -> блины и т. п.). */
     private static final int RECIPE_DEPTH = 3;
-    private static final Map<Item, Boolean> MADE_WITH_DAIRY = new HashMap<>();
-    private static Map<Item, List<Recipe<?>>> recipesByResult = Map.of();
-    private static RecipeManager indexed;
+
+    private record Index(Map<Item, List<Recipe<?>>> byResult, Map<Item, Boolean> memo) {
+    }
+
+    /** Свой индекс на каждый RecipeManager: в одиночной игре у клиента и сервера они разные. */
+    private static final Map<RecipeManager, Index> INDEXES = new WeakHashMap<>();
 
     private static final TagKey<Item> TAG_MILK = tag("forge", "milk");
     private static final TagKey<Item> TAG_MILK_BUCKETS = tag("forge", "buckets/milk");
@@ -124,30 +128,38 @@ public final class FoodClassifier {
         return !containsAnySubstring(path, DAIRY_EXCLUDE_SUBSTR) && !containsAnyWord(words, DAIRY_EXCLUDE_WORDS);
     }
 
-    /** Молочное само по себе или приготовленное с молочным (блины, выпечка): по рецептам игры, если это включено в конфиге. */
-    public static boolean isDairy(ItemStack stack, ServerLevel level) {
-        if (isDairy(stack)) {
-            return true;
-        }
-        if (!CommonConfig.lactoseChecksRecipes()) {
+    /**
+     * Молочное само по себе или приготовленное с молочным (блины, выпечка). По рецептам проверяется только настоящая
+     * еда: таблетки, лекарства и напитки без пищевой ценности судятся лишь по названию, тегам и спискам из конфига.
+     */
+    public static synchronized boolean isDairy(ItemStack stack, Level level) {
+        String id = idOf(stack);
+        if (CommonConfig.lactoseSafe(id)) {
             return false;
         }
-        indexRecipes(level);
-        return MADE_WITH_DAIRY.computeIfAbsent(stack.getItem(), i -> madeWithDairy(i, RECIPE_DEPTH));
-    }
-
-    /** Рецепты изменились (/reload): забыть кэш. */
-    public static void clearRecipeCache() {
-        indexed = null;
-    }
-
-    private static void indexRecipes(ServerLevel level) {
-        RecipeManager rm = level.getRecipeManager();
-        if (rm == indexed) {
-            return;
+        if (CommonConfig.lactoseDairy(id) || isDairy(stack)) {
+            return true;
         }
+        if (!stack.isEdible() || !CommonConfig.lactoseChecksRecipes()) {
+            return false;
+        }
+        Index index = INDEXES.computeIfAbsent(level.getRecipeManager(), rm -> index(level));
+        Boolean known = index.memo().get(stack.getItem());
+        if (known == null) {
+            known = madeWithDairy(index, stack.getItem(), RECIPE_DEPTH);
+            index.memo().put(stack.getItem(), known);
+        }
+        return known;
+    }
+
+    /** Рецепты изменились (/reload, синхронизация с сервером): забыть кэш. */
+    public static synchronized void clearRecipeCache() {
+        INDEXES.clear();
+    }
+
+    private static Index index(Level level) {
         Map<Item, List<Recipe<?>>> map = new HashMap<>();
-        for (Recipe<?> r : rm.getRecipes()) {
+        for (Recipe<?> r : level.getRecipeManager().getRecipes()) {
             try {
                 ItemStack out = r.getResultItem(level.registryAccess());
                 if (!out.isEmpty()) {
@@ -157,35 +169,40 @@ public final class FoodClassifier {
                 // нестандартный рецепт без нормального результата
             }
         }
-        recipesByResult = map;
-        MADE_WITH_DAIRY.clear();
-        indexed = rm;
+        return new Index(map, new HashMap<>());
     }
 
-    /** Есть ли среди рецептов предмета такой, где ингредиент молочный (сам или сделанный из молочного). */
-    private static boolean madeWithDairy(Item item, int depth) {
+    /**
+     * Молочное, только если молочный ингредиент есть в КАЖДОМ рецепте предмета. Раньше хватало любого одного рецепта,
+     * и «молочной» становилась пустая бутылка (опорожнение бутылки молока в Create и т. п.), а с ней всё в бутылках.
+     */
+    private static boolean madeWithDairy(Index index, Item item, int depth) {
         if (depth == 0) {
             return false;
         }
-        for (Recipe<?> r : recipesByResult.getOrDefault(item, List.of())) {
+        boolean found = false;
+        for (Recipe<?> r : index.byResult().getOrDefault(item, List.of())) {
+            boolean hasIngredients = false;
+            boolean dairy = false;
             for (Ingredient ing : r.getIngredients()) {
                 ItemStack[] options = ing.getItems();
                 if (options.length == 0) {
                     continue;
                 }
-                boolean allDairy = true;
-                for (ItemStack o : options) {
-                    if (!isDairy(o) && !madeWithDairy(o.getItem(), depth - 1)) {
-                        allDairy = false;
-                        break;
-                    }
-                }
-                if (allDairy) {
-                    return true;
+                hasIngredients = true;
+                if (Arrays.stream(options).allMatch(o -> isDairy(o) || madeWithDairy(index, o.getItem(), depth - 1))) {
+                    dairy = true;
+                    break;
                 }
             }
+            if (hasIngredients) {
+                if (!dairy) {
+                    return false;
+                }
+                found = true;
+            }
         }
-        return false;
+        return found;
     }
 
     public static boolean isMeat(ItemStack stack) {

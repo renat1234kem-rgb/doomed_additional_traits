@@ -7,7 +7,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ModNet {
     /** Версию надо менять при любом изменении набора или формата пакетов. */
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(DoomedTraitsAdditions.MOD_ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals
     );

@@ -46,7 +46,9 @@ public final class DoctorTrait {
         if (patient.level() != doctor.level() || doctor.distanceToSqr(patient) > 36.0) {
             return;
         }
-        DoctorView.begin(doctor, patient);
+        if (!DoctorView.begin(doctor, patient)) {
+            return;
+        }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
     }

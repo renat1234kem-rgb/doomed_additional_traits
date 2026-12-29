@@ -53,6 +53,11 @@ public final class AddTraits {
     public static final float ANOREXIA_XP_MULT = 0.75F;
     public static final int IN_SHAPE_LEVELS = 2;
     public static final float IN_SHAPE_XP_MULT = 1.25F;
+    /** Множители изменения настроения: сам Оптимист и те, кто рядом с ним. */
+    public static final float OPTIMIST_LOSS_MULT = 0.60F;
+    public static final float OPTIMIST_GAIN_MULT = 1.25F;
+    public static final float AURA_LOSS_MULT = 0.87F;
+    public static final float AURA_GAIN_MULT = 1.10F;
 
     private AddTraits() {
     }
@@ -107,7 +112,9 @@ public final class AddTraits {
     /** Наши черты, несовместимые с чертой Doomed. */
     private static final Map<AddTrait, Trait> VS_DOOMED = Map.of(
         AddTrait.DEMENTIA, Trait.BRIGHT,
-        AddTrait.HARDCORE_SCHIZOPHRENIA, Trait.SCHIZOPHRENIA
+        AddTrait.HARDCORE_SCHIZOPHRENIA, Trait.SCHIZOPHRENIA,
+        AddTrait.FAST_CLOTTING, Trait.BLEEDER,
+        AddTrait.NYCTOPHOBIA, Trait.ADAPTIVE_EYES
     );
 
     /** Названия первой найденной несовместимой пары (ключи lang или названия Doomed) либо null, если конфликтов нет. */

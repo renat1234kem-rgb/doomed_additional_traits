@@ -28,6 +28,8 @@ public final class ClientDoctor {
     /** Мы в экране лечения, открытом из панели; после него вернём панель. */
     private static boolean subScreen;
     private static String patientName = "";
+    /** Один и тот же экран, чтобы после мини-игры осталась выбранная часть тела. */
+    private static StatusPanelScreen panel;
 
     private ClientDoctor() {
     }
@@ -43,7 +45,8 @@ public final class ClientDoctor {
         if (open) {
             viewing = true;
             patientName = name;
-            mc.setScreen(new StatusPanelScreen());
+            panel = new StatusPanelScreen();
+            mc.setScreen(panel);
         } else {
             viewing = false;
             PatientSwap.clear();
@@ -81,7 +84,7 @@ public final class ClientDoctor {
             }
         } else if (subScreen && mc.screen == null) {
             subScreen = false;
-            mc.setScreen(new StatusPanelScreen());
+            mc.setScreen(panel);
         }
     }
 
@@ -91,6 +94,7 @@ public final class ClientDoctor {
         viewing = false;
         panelClosed = false;
         subScreen = false;
+        panel = null;
     }
 
     /** Зелёная рамка и надпись «ПАЦИЕНТ: ник», чтобы не спутать чужую панель со своей. */

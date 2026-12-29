@@ -1,23 +1,21 @@
 {
-    "targets": [
-        "swap"
-    ],
+    "targets": ["swap", "swap2"],
     "passes": [
         {
-            "name": "invert",
+            "name": "wobble",
             "intarget": "minecraft:main",
             "outtarget": "swap",
-            "uniforms": [
-                {
-                    "name": "InverseAmount",
-                    "values": [ 0.6 ]
-                }
-            ]
+            "uniforms": [{ "name": "WobbleAmount", "values": [0.008, 0.008] }]
         },
         {
-            "name": "blit",
+            "name": "deconverge",
             "intarget": "swap",
-            "outtarget": "minecraft:main"
-        }
+            "outtarget": "swap2",
+            "uniforms": [
+                { "name": "ConvergeX", "values": [-7.0, 0.0, 7.0] },
+                { "name": "ConvergeY", "values": [0.0, -3.0, 3.0] }
+            ]
+        },
+        { "name": "blit", "intarget": "swap2", "outtarget": "minecraft:main" }
     ]
 }

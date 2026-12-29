@@ -93,11 +93,15 @@ public final class DoctorView {
         return CommonConfig.doctorSkipsConsent() && treats(healer, patient);
     }
 
-    public static void begin(ServerPlayer doctor, ServerPlayer patient) {
+    public static boolean begin(ServerPlayer doctor, ServerPlayer patient) {
+        if (DoomedDataUtil.get(patient).map(pd -> !pd.isActive()).orElse(true)) {
+            return false; // лечить нечего: у пациента не включён режим Doomed
+        }
         VIEWS.put(doctor.getUUID(), new View(patient.getUUID(), doctor.server.getTickCount()));
         pushPatient(doctor, patient); // данные должны прийти раньше, чем откроется панель
         ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> doctor), new S2CDoctorViewPacket(true, patient.getGameProfile().getName()));
         CoopPanels.pushBusy(patient);
+        return true;
     }
 
     public static void end(ServerPlayer doctor, boolean tellClient) {
@@ -215,6 +219,7 @@ public final class DoctorView {
             return;
         }
         int before = stack.getCount();
+        ItemStack used = stack.copy();
         String name = stack.getHoverName().getString();
         ItemStack result = stack.finishUsingItem(patient.level(), patient);
         if (result == stack && stack.getCount() == before) {
@@ -228,6 +233,8 @@ public final class DoctorView {
                 doctor.drop(result, false);
             }
         }
+        // finishUsingItem не вызывает событие Forge: лактозу и вегетарианство проверяем сами
+        AdditionalTraitEvents.foodReaction(patient, used);
         DoomedDataUtil.sync(patient);
         DoomedNetwork.sendCoopNotice(patient, doctor.getGameProfile().getName(), name);
     }

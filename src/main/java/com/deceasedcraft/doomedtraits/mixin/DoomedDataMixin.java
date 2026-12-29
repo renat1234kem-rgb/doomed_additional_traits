@@ -6,6 +6,7 @@ import com.deceasedcraft.doomedtraits.DoomedDataExt;
 import com.deceasedcraft.doomedtraits.SkillShift;
 import com.deceasedcraft.doomedtraits.server.AnorexiaStart;
 import com.deceasedcraft.doomedtraits.server.MoodEffects;
+import com.deceasedcraft.doomedtraits.server.TraitDrift;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.Mixin;
@@ -135,10 +136,10 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
     private float doomedtraitsadd$happiness(float delta) {
         DoomedData self = doomedtraitsadd$self();
         if (AddTraits.active(self, AddTrait.OPTIMIST)) {
-            return delta < 0.0F ? delta * 0.70F : delta * 1.15F;
+            return delta * (delta < 0.0F ? AddTraits.OPTIMIST_LOSS_MULT : AddTraits.OPTIMIST_GAIN_MULT);
         }
         if (AddTraits.OPTIMIST_AURA.contains(self)) {
-            return delta < 0.0F ? delta * 0.92F : delta * 1.05F;
+            return delta * (delta < 0.0F ? AddTraits.AURA_LOSS_MULT : AddTraits.AURA_GAIN_MULT);
         }
         return delta;
     }
@@ -173,7 +174,7 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
 
     @ModifyVariable(method = "setMood", at = @At("HEAD"), argsOnly = true, remap = false)
     private float doomedtraitsadd$tempMood(float mood) {
-        float off = MoodEffects.tempMoodOffset(doomedtraitsadd$self());
+        float off = MoodEffects.moodOffset(doomedtraitsadd$self());
         return off == 0.0F ? mood : Math.max(-100.0F, Math.min(100.0F, mood + off));
     }
 
@@ -182,6 +183,7 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
     @Inject(method = "resetVitals", at = @At("TAIL"), remap = false)
     private void doomedtraitsadd$afterResetVitals(CallbackInfo ci) {
         MoodEffects.forget(doomedtraitsadd$self());
+        TraitDrift.forget(doomedtraitsadd$self());
         AnorexiaStart.apply(doomedtraitsadd$self());
     }
 }

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.mattlives.doomedmatu.client.ClientDoomedData;
+import net.mattlives.doomedmatu.client.ClientOripathyState;
 import net.mattlives.doomedmatu.client.ClientProstheticStore;
 import net.mattlives.doomedmatu.client.ClientWoundStore;
 import net.minecraft.client.Minecraft;
@@ -25,8 +26,10 @@ public final class PatientSwap {
     /** Свои данные, пока в панели подставлены данные пациента. */
     private static Object[] own;
     private static int depth;
-    /** Идёт приём данных пациента: ClientDoomedData временно содержит их, свои лежат в incomingOwn. */
-    private static Object[] incomingOwn;
+    /** Между маркерами PATIENT_BEGIN и PATIENT_END: приходящие пакеты Doomed относятся к пациенту. */
+    private static boolean receiving;
+    /** Свои данные на время одного вызова apply с данными пациента. */
+    private static Object[] held;
 
     /** Хранилища Doomed, где данные лежат по id сущности: раны, ампутации, визуал тела. Панель читает их по id самого игрока. */
     private static final List<Map<Integer, Object>> STORES = stores();
@@ -41,7 +44,8 @@ public final class PatientSwap {
     private static List<Map<Integer, Object>> stores() {
         List<Map<Integer, Object>> list = new ArrayList<>();
         try {
-            for (Class<?> c : new Class<?>[] {ClientWoundStore.class, ClientProstheticStore.class}) {
+            // ClientOripathyState тоже здесь: иначе на панели пациента рисовалась бы орипатия доктора
+            for (Class<?> c : new Class<?>[] {ClientWoundStore.class, ClientProstheticStore.class, ClientOripathyState.class}) {
                 for (Field f : c.getDeclaredFields()) {
                     if (Modifier.isStatic(f.getModifiers()) && Map.class.isAssignableFrom(f.getType())) {
                         f.setAccessible(true);
@@ -157,18 +161,32 @@ public final class PatientSwap {
 
     public static void beginIncoming(int entityId) {
         patientEntityId = entityId;
-        if (!broken && incomingOwn == null) {
-            incomingOwn = capture();
-        }
+        receiving = true;
     }
 
     public static void endIncoming() {
-        if (incomingOwn == null) {
-            return;
+        receiving = false;
+    }
+
+    /**
+     * Вызываются до и после ClientDoomedData.apply. Подмена происходит внутри одного вызова, поэтому между пакетами
+     * (даже если они пришли в разных кадрах) в ClientDoomedData всегда лежат данные самого доктора.
+     */
+    public static void beforeApply() {
+        if (receiving && !broken && held == null) {
+            held = capture();
+            if (patient != null) {
+                restore(patient);
+            }
         }
-        patient = capture();
-        restore(incomingOwn);
-        incomingOwn = null;
+    }
+
+    public static void afterApply() {
+        if (held != null) {
+            patient = capture();
+            restore(held);
+            held = null;
+        }
     }
 
     // ---------- подстановка на время работы панели ----------
@@ -207,10 +225,8 @@ public final class PatientSwap {
 
     public static void clear() {
         ensureExited();
-        if (incomingOwn != null) {
-            restore(incomingOwn);
-            incomingOwn = null;
-        }
+        receiving = false;
+        held = null;
         patient = null;
         patientEntityId = Integer.MIN_VALUE;
     }

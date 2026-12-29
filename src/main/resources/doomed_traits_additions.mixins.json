@@ -17,12 +17,12 @@
     "MovementCapabilityHandlerMixin",
     "DoomedHealCommandMixin",
     "ConsciousnessHandlerMixin",
-    "DeathHandlerMixin",
-    "BloodHandlerMixin",
-    "CardiovascularHandlerMixin",
+    "DeathConsciousnessMixin",
     "DoomedNetworkMixin",
     "CoopMedicalMixin",
-    "ConsentGateMixin"
+    "ConsentGateMixin",
+    "DespairHandlerMixin",
+    "OripathySyncMixin"
   ],
   "client": [
     "TraitSelectScreenAccessor",
@@ -30,7 +30,8 @@
     "TraitSelectScreenMixin",
     "StatusPanelScreenMixin",
     "DeathFxMixin",
-    "ClientHurtFxMixin"
+    "ClientHurtFxMixin",
+    "VitalsTrendMixin"
   ],
   "injectors": {
     "defaultRequire": 1

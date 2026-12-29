@@ -20,8 +20,8 @@ public final class C2SActionPacket {
         HIT_FRIEND,
         /** Результат мини-игры поглаживания (flag = успех). */
         PET_RESULT,
-        /** Результат события «оружие у виска» (flag = успел). */
-        GUN_RESULT,
+        /** Результат мини-игры галлюцинации (flag = справился). */
+        QTE_RESULT,
         /** Игрок открыл / закрыл панель здоровья. */
         PANEL_OPEN,
         PANEL_CLOSE,
@@ -81,7 +81,7 @@ public final class C2SActionPacket {
                 case PET_FRIEND -> PettingManager.tryPet(sp);
                 case HIT_FRIEND -> PettingManager.hitFriend(sp);
                 case PET_RESULT -> PettingManager.result(sp, p.flag);
-                case GUN_RESULT -> SchizoManager.gunResolved(sp, p.flag);
+                case QTE_RESULT -> SchizoManager.qteResult(sp, p.flag);
                 case PANEL_OPEN -> CoopPanels.setOpen(sp, true);
                 case PANEL_CLOSE -> CoopPanels.setOpen(sp, false);
                 case CURSOR -> CoopPanels.cursor(sp, p.a, p.b);

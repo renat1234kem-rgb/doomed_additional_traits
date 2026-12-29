@@ -29,7 +29,7 @@ import net.minecraftforge.fml.common.Mod;
  *
  *   /dta trait list | give <черта|all> | take <черта> | clear
  *   /dta schizo list | status | fire <событие> | next <секунды>
- *   /dta smoke
+ *   /dta craving <секунды>
  */
 @Mod.EventBusSubscriber(modid = DoomedTraitsAdditions.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DebugCommands {
@@ -69,7 +69,8 @@ public final class DebugCommands {
                     .suggests(EVENTS).executes(DebugCommands::schizoFire)))
                 .then(Commands.literal("next").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 7200))
                     .executes(DebugCommands::schizoNext))))
-            .then(Commands.literal("smoke").executes(DebugCommands::smoke)));
+            .then(Commands.literal("craving").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 3600))
+                .executes(DebugCommands::craving))));
     }
 
     private static void say(CommandContext<CommandSourceStack> ctx, String text) {
@@ -162,9 +163,9 @@ public final class DebugCommands {
     // ---------- шизофрения ----------
 
     private static int schizoList(CommandContext<CommandSourceStack> ctx) {
-        StringBuilder sb = new StringBuilder("События (id: шанс %):\n");
+        StringBuilder sb = new StringBuilder("События (id: шанс):\n");
         for (String id : SchizoManager.eventIds()) {
-            sb.append(id).append(": ").append(SchizoManager.weightOf(id)).append("\n");
+            sb.append(id).append(": ").append(SchizoManager.chanceOf(id)).append("\n");
         }
         say(ctx, sb.toString());
         return 1;
@@ -210,14 +211,17 @@ public final class DebugCommands {
 
     // ---------- курение ----------
 
-    private static int smoke(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    /** Ставит накопленную ломку Заядлого курильщика, чтобы не ждать 10 минут. */
+    private static int craving(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer sp = ctx.getSource().getPlayerOrException();
         DoomedData d = data(sp);
         if (d == null) {
             return 0;
         }
-        boolean ok = AdditionalTraitEvents.smokeNow(sp, d);
-        say(ctx, ok ? "Сигарета выкурена." : "Не вышло: нужны сигарета и огонь в инвентаре.");
-        return ok ? 1 : 0;
+        int seconds = IntegerArgumentType.getInteger(ctx, "seconds");
+        d.setNicotineSated(0.0F);
+        sp.getPersistentData().putInt(AdditionalTraitEvents.CRAVING_TAG, seconds);
+        say(ctx, "Ломка: " + seconds + " с.");
+        return 1;
     }
 }

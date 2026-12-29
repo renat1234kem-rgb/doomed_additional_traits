@@ -19,6 +19,7 @@ public final class AnorexiaStart {
     public static void apply(DoomedData d) {
         if (AddTraits.active(d, AddTrait.ANOREXIA)) {
             d.setWeightOffset(Math.min(d.getWeightOffset(), START_WEIGHT_OFFSET));
+            TraitDrift.forget(d); // стартовый недовес не должен усиливаться, как обычная потеря веса
         }
     }
 }

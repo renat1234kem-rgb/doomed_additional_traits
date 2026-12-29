@@ -2,7 +2,6 @@ package com.deceasedcraft.doomedtraits.client;
 
 import com.deceasedcraft.doomedtraits.DoomedTraitsAdditions;
 import com.deceasedcraft.doomedtraits.net.S2CFxPacket;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -98,12 +96,7 @@ public final class ExtraHallucinations {
 
     // искажённый мир
     private static long distortUntil;
-    private static final String[] DISTORT_CHAINS = {"distort_a", "distort_b", "distort_c"};
-    private static final int[] DISTORT_ORDER = {0, 1, 2, 1, 0, 2};
-    private static PostChain[] distortChains;
-    private static boolean distortFailed;
-    private static int chainW = -1;
-    private static int chainH = -1;
+    private static final PostFx DISTORT = new PostFx("distort");
 
     // заложенные уши
     private static long muffleUntil;
@@ -125,10 +118,7 @@ public final class ExtraHallucinations {
             case S2CFxPacket.FLICKER -> flickerUntil = now + duration;
             case S2CFxPacket.WRONG_MOB -> startWrongMob(mc, duration, arg);
             case S2CFxPacket.DOPPELGANGER -> startDoppelganger(mc, duration);
-            case S2CFxPacket.DISTORT -> {
-                distortUntil = now + duration;
-                distortFailed = false;
-            }
+            case S2CFxPacket.DISTORT -> distortUntil = now + duration;
             case S2CFxPacket.MUFFLE -> {
                 muffleUntil = now + duration;
                 mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, 0.0F);
@@ -149,7 +139,7 @@ public final class ExtraHallucinations {
         distortUntil = 0;
         deathCloseAt = 0;
         removeDoppel(mc);
-        closeChain();
+        DISTORT.close();
         if (muffleUntil != 0) {
             muffleUntil = 0;
             restoreSound(mc);
@@ -225,9 +215,9 @@ public final class ExtraHallucinations {
             }
         }
 
-        // искажённый мир: закончился - освободить цепочку
-        if (distortChains != null && now >= distortUntil) {
-            closeChain();
+        // искажённый мир закончился - освободить шейдер
+        if (now >= distortUntil) {
+            DISTORT.close();
         }
     }
 
@@ -244,7 +234,7 @@ public final class ExtraHallucinations {
         }
         wrongDummy = null;
         doppel = null;
-        closeChain();
+        DISTORT.close();
         ClientTraits.reset();
         forgetUntil = 0;
         flickerUntil = 0;
@@ -303,6 +293,7 @@ public final class ExtraHallucinations {
 
     // ================= мерцание =================
 
+    /** «Помехи в голове»: съехавшие строки, развёртка, провалы в темноту и глаза на краю зрения. */
     @SubscribeEvent
     public static void onRenderGuiPost(RenderGuiEvent.Post event) {
         if (now >= flickerUntil) {
@@ -312,19 +303,30 @@ public final class ExtraHallucinations {
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
         var gg = event.getGuiGraphics();
-        if (RNG.nextFloat() < 0.4F) {
-            gg.fill(0, 0, w, h, (RNG.nextBoolean() ? 0x16FFFFFF : 0x22000000));
+        // картинка меняется раз в 2 тика, а не каждый кадр
+        RandomSource frame = RandomSource.create(now / 2 * 0x5DEECE66DL);
+
+        for (int y = (int) (now % 4); y < h; y += 4) {
+            gg.fill(0, y, w, y + 1, 0x30000000);
         }
-        for (int i = 0; i < 26; i++) {
-            if (RNG.nextFloat() < 0.55F) {
-                continue;
-            }
-            int rw = 8 + RNG.nextInt(70);
-            int rh = 8 + RNG.nextInt(60);
-            int x = RNG.nextInt(Math.max(1, w - rw));
-            int y = RNG.nextInt(Math.max(1, h - rh));
-            int a = 0x20 + RNG.nextInt(0x50);
-            gg.fill(x, y, x + rw, y + rh, (a << 24) | (RNG.nextBoolean() ? 0xFFFFFF : 0x000000));
+        for (int i = frame.nextInt(5); i > 0; i--) {
+            int y = frame.nextInt(h);
+            int bh = 1 + frame.nextInt(14);
+            int shift = frame.nextInt(41) - 20;
+            gg.fill(shift, y, w + shift, y + bh, 0x2400E0FF);
+            gg.fill(-shift, y + 2, w - shift, y + bh + 2, 0x24FF0040);
+        }
+        if (frame.nextFloat() < 0.12F) {
+            gg.fill(0, 0, w, h, 0xC8000000);
+        }
+        // глаза держатся на месте по полсекунды
+        RandomSource watcher = RandomSource.create(now / 10 * 31L + 7L);
+        if (watcher.nextFloat() < 0.55F) {
+            boolean left = watcher.nextBoolean();
+            int ew = w / 9;
+            int x = left ? 6 + watcher.nextInt(w / 8 + 1) : w - ew - 6 - watcher.nextInt(w / 8 + 1);
+            int y = h / 6 + watcher.nextInt(h / 2 + 1);
+            Fx.draw(gg, Fx.EYES, x, y, ew, ew * 3 / 8, 64, 24, 0xFFFFFF, 0.85F);
         }
     }
 
@@ -473,24 +475,7 @@ public final class ExtraHallucinations {
 
     // ================= искажённый мир =================
 
-    private static void closeChain() {
-        if (distortChains != null) {
-            for (PostChain c : distortChains) {
-                try {
-                    if (c != null) {
-                        c.close();
-                    }
-                } catch (Throwable ignored) {
-                    // ничего
-                }
-            }
-            distortChains = null;
-            chainW = -1;
-            chainH = -1;
-        }
-    }
-
-    /** Цвета и контраст «плывут»: частичная инверсия ванильным пост-шейдером + цветная вуаль. */
+    /** Мир плывёт и расслаивается по цветам: пост-шейдер + цветная вуаль (вуаль работает и без шейдера). */
     @SubscribeEvent
     public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         if (now >= distortUntil) {
@@ -498,45 +483,14 @@ public final class ExtraHallucinations {
         }
         Minecraft mc = Minecraft.getInstance();
         float phase = (now + event.getPartialTick()) / 20.0F;
-        if (!distortFailed) {
-            try {
-                if (distortChains == null) {
-                    PostChain[] made = new PostChain[DISTORT_CHAINS.length];
-                    for (int i = 0; i < made.length; i++) {
-                        made[i] = new PostChain(mc.getTextureManager(), mc.getResourceManager(), mc.getMainRenderTarget(),
-                            new ResourceLocation(DoomedTraitsAdditions.MOD_ID, "shaders/post/" + DISTORT_CHAINS[i] + ".json"));
-                    }
-                    distortChains = made;
-                    chainW = -1;
-                }
-                int w = mc.getWindow().getWidth();
-                int h = mc.getWindow().getHeight();
-                if (w != chainW || h != chainH) {
-                    for (PostChain c : distortChains) {
-                        c.resize(w, h);
-                    }
-                    chainW = w;
-                    chainH = h;
-                }
-                // сила инверсии "плывёт": по кругу переключаем три готовые цепочки
-                PostChain active = distortChains[DISTORT_ORDER[(int) ((now / 14) % DISTORT_ORDER.length)]];
-                RenderSystem.disableBlend();
-                RenderSystem.disableDepthTest();
-                RenderSystem.resetTextureMatrix();
-                active.process(event.getPartialTick());
-                mc.getMainRenderTarget().bindWrite(true);
-            } catch (Throwable t) {
-                distortFailed = true;
-                closeChain();
-                DoomedTraitsAdditions.LOGGER.warn("Не удалось включить пост-шейдер искажённого мира, остаётся цветная вуаль", t);
-            }
-        }
+        DISTORT.process(event.getPartialTick());
         // вуаль меняющегося цвета поверх (работает и без шейдера)
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
         int r = (int) (127 + 127 * Mth.sin(phase * 1.3F));
         int g = (int) (127 + 127 * Mth.sin(phase * 1.7F + 2.0F));
         int b = (int) (127 + 127 * Mth.sin(phase * 2.1F + 4.0F));
-        event.getGuiGraphics().fill(0, 0, w, h, (0x38 << 24) | (r << 16) | (g << 8) | b);
+        event.getGuiGraphics().fill(0, 0, w, h, (0x20 << 24) | (r << 16) | (g << 8) | b);
+        Fx.vignette(event.getGuiGraphics(), w, h, (r << 16) | (g << 8) | b, 0.45F);
     }
 }

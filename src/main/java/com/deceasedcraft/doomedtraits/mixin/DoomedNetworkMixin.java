@@ -19,19 +19,15 @@ public abstract class DoomedNetworkMixin {
     }
 
     /**
-     * Когда мы отправляем доктору данные пациента, syncTo считает «игроком» самого доктора. Его визуальную рассылку
-     * (швы, жгуты, бинты на модели игрока) отключаем: иначе все видели бы на докторе раны пациента.
+     * Когда мы отправляем доктору данные пациента, syncTo считает «игроком» самого доктора. Всё, что он при этом
+     * рассылает под id игрока (швы и бинты на модели, журнал ран, протезы и ампутации), отключаем:
+     * иначе все видели бы это на теле доктора.
      */
-    @Inject(method = "maybeBroadcastTransformVisual", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void doomedtraitsadd$noVisualForDoctor(ServerPlayer player, DoomedData data, CallbackInfo ci) {
-        if (DoctorView.REENTRY.get()) {
-            ci.cancel();
-        }
-    }
-
-    /** Журнал ран привязан к id игрока: ран пациента в журнал самого доктора не пишем (их доктор получает отдельно). */
-    @Inject(method = "sendWoundLedgerIfChanged", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void doomedtraitsadd$noLedgerForDoctor(ServerPlayer player, DoomedData data, CallbackInfo ci) {
+    @Inject(
+        method = {"maybeBroadcastTransformVisual", "sendWoundLedgerIfChanged", "broadcastProstheticVisual"},
+        at = @At("HEAD"), cancellable = true, remap = false
+    )
+    private static void doomedtraitsadd$noBroadcastForDoctor(ServerPlayer player, DoomedData data, CallbackInfo ci) {
         if (DoctorView.REENTRY.get()) {
             ci.cancel();
         }

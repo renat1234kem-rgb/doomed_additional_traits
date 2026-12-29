@@ -40,6 +40,8 @@ public final class MoodEffects {
 
     private static final Map<DoomedData, TempMood> TEMP_MOOD = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<DoomedData, Bloodlust> BLOODLUST = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Штраф настроения от накопившейся никотиновой ломки. */
+    private static final Map<DoomedData, Float> CRAVING = Collections.synchronizedMap(new WeakHashMap<>());
 
     // --- жажда убийства: настройки ---
     /** За сколько секунд эффекты разгоняются до максимума. */
@@ -71,8 +73,20 @@ public final class MoodEffects {
         TEMP_MOOD.put(d, new TempMood(amount, now() + ticks));
     }
 
-    /** Текущий временный сдвиг настроения (0, если нет или истёк). Вызывается из миксина на setMood. */
-    public static float tempMoodOffset(DoomedData d) {
+    public static void setCravingPenalty(DoomedData d, float penalty) {
+        if (penalty > 0.0F) {
+            CRAVING.put(d, penalty);
+        } else {
+            CRAVING.remove(d);
+        }
+    }
+
+    /** Все наши надстройки над итоговым настроением. Вызывается из миксина на setMood. */
+    public static float moodOffset(DoomedData d) {
+        return tempMoodOffset(d) - CRAVING.getOrDefault(d, 0.0F);
+    }
+
+    private static float tempMoodOffset(DoomedData d) {
         TempMood t = TEMP_MOOD.get(d);
         if (t == null) {
             return 0.0F;
@@ -117,6 +131,7 @@ public final class MoodEffects {
     public static void forget(DoomedData d) {
         BLOODLUST.remove(d);
         TEMP_MOOD.remove(d);
+        CRAVING.remove(d);
     }
 
     /**

@@ -3,6 +3,8 @@ package com.deceasedcraft.doomedtraits.mixin;
 import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.server.BloodBath;
+import net.mattlives.doomedmatu.body.BloodHandler;
+import net.mattlives.doomedmatu.body.CardiovascularHandler;
 import net.mattlives.doomedmatu.body.DeathHandler;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,15 +12,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Кровавая баня: пока сознание удерживается трейтом из-за настоящей причины (остановка сердца и т. п.), логика смерти Doomed
- * считает игрока бессознательным, иначе мозг умирает почти незаметно медленно. Без такой причины (например, просто
- * сильное кровотечение при нормальном сознании) значение не подменяется. Остальных игроков это не затрагивает.
+ * Кровавая баня: пока сознание удерживается чертой из-за настоящей причины (остановка сердца и т. п.), логика смерти
+ * Doomed считает игрока бессознательным, иначе мозг умирает почти незаметно медленно. Без такой причины значение
+ * не подменяется. Остальных игроков это не затрагивает.
  */
-@Mixin(value = DeathHandler.class, remap = false)
-public abstract class DeathHandlerMixin {
-
+@Mixin(value = {BloodHandler.class, DeathHandler.class, CardiovascularHandler.class}, remap = false)
+public abstract class DeathConsciousnessMixin {
     @Redirect(
-        method = "tick",
+        method = {"tick", "applyHypotensionCollapse"},
         at = @At(
             value = "INVOKE",
             target = "Lnet/mattlives/doomedmatu/capability/DoomedData;getConsciousness()F",

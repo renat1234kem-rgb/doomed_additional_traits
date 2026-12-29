@@ -29,7 +29,9 @@ public enum AddTrait {
     BLOOD_BATH("blood_bath", 4),
     DOCTOR("doctor", 2),
     // --- недостатки (добавлены позже, поэтому в конце) ---
-    BLIND("blind", -3);
+    BLIND("blind", -3),
+    NYCTOPHOBIA("nyctophobia", -2),
+    FAST_CLOTTING("fast_clotting", 3);
 
     private static final List<AddTrait> PERKS = new ArrayList<>();
     private static final List<AddTrait> FLAWS = new ArrayList<>();

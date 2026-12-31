@@ -5,6 +5,7 @@ import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.DoomedDataExt;
 import com.deceasedcraft.doomedtraits.SkillShift;
 import com.deceasedcraft.doomedtraits.server.AnorexiaStart;
+import com.deceasedcraft.doomedtraits.server.BloodBath;
 import com.deceasedcraft.doomedtraits.server.MoodEffects;
 import com.deceasedcraft.doomedtraits.server.TraitDrift;
 import net.mattlives.doomedmatu.capability.DoomedData;
@@ -184,6 +185,7 @@ public abstract class DoomedDataMixin implements DoomedDataExt {
     private void doomedtraitsadd$afterResetVitals(CallbackInfo ci) {
         MoodEffects.forget(doomedtraitsadd$self());
         TraitDrift.forget(doomedtraitsadd$self());
+        BloodBath.forgetConsciousness(doomedtraitsadd$self());
         AnorexiaStart.apply(doomedtraitsadd$self());
     }
 }

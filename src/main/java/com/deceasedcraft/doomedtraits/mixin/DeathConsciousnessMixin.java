@@ -1,22 +1,20 @@
 package com.deceasedcraft.doomedtraits.mixin;
 
-import com.deceasedcraft.doomedtraits.AddTrait;
-import com.deceasedcraft.doomedtraits.AddTraits;
 import com.deceasedcraft.doomedtraits.server.BloodBath;
 import net.mattlives.doomedmatu.body.BloodHandler;
 import net.mattlives.doomedmatu.body.CardiovascularHandler;
 import net.mattlives.doomedmatu.body.DeathHandler;
+import net.mattlives.doomedmatu.body.RespirationHandler;
 import net.mattlives.doomedmatu.capability.DoomedData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Кровавая баня: пока сознание удерживается чертой из-за настоящей причины (остановка сердца и т. п.), логика смерти
- * Doomed считает игрока бессознательным, иначе мозг умирает почти незаметно медленно. Без такой причины значение
- * не подменяется. Остальных игроков это не затрагивает.
+ * Кровавая баня: мозг умирает только от того, что убило бы и без черты. Логике урона мозгу (кровопотеря, агония,
+ * обвал давления, нехватка кислорода) отдаётся сознание, которое было бы без черты. Остальных игроков это не меняет.
  */
-@Mixin(value = {BloodHandler.class, DeathHandler.class, CardiovascularHandler.class}, remap = false)
+@Mixin(value = {BloodHandler.class, DeathHandler.class, CardiovascularHandler.class, RespirationHandler.class}, remap = false)
 public abstract class DeathConsciousnessMixin {
     @Redirect(
         method = {"tick", "applyHypotensionCollapse"},
@@ -28,6 +26,6 @@ public abstract class DeathConsciousnessMixin {
         remap = false
     )
     private static float doomedtraitsadd$consciousnessForDeath(DoomedData d) {
-        return AddTraits.active(d, AddTrait.BLOOD_BATH) && BloodBath.consciousnessReasons(d) > 0 ? 0.0F : d.getConsciousness();
+        return BloodBath.naturalConsciousness(d);
     }
 }

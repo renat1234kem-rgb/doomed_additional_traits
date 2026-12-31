@@ -4,6 +4,7 @@ import com.deceasedcraft.doomedtraits.AddTrait;
 import com.deceasedcraft.doomedtraits.AddTraits;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.mattlives.doomedmatu.body.BodyPart;
 import net.mattlives.doomedmatu.body.LastStand;
@@ -23,7 +24,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * Кровавая баня.
  *  - чем меньше крови, тем больше скорость, скорость атаки и сила атаки;
  *  - в last stand тело частично лечится (не чаще раза в LAST_STAND_COOLDOWN_TICKS);
- *  - слабые дебаффы Doomed и сознание при остановке сердца делаются миксинами.
+ *  - слабые дебаффы Doomed и удержание сознания делаются миксинами;
+ *  - мозг при этом умирает ровно так же, как без черты: ниже хранится сознание, которое было бы без неё.
  */
 public final class BloodBath {
     // --- настройки ---
@@ -44,7 +46,35 @@ public final class BloodBath {
 
     private static final Map<UUID, Long> LAST_HEAL = new ConcurrentHashMap<>();
 
+    /** {сознание без черты, сознание после удержания}. */
+    private static final Map<DoomedData, float[]> NATURAL = new WeakHashMap<>();
+
     private BloodBath() {
+    }
+
+    /**
+     * Какое сознание было бы у игрока без Кровавой бани. По нему Doomed считает и само сознание на следующем тике,
+     * и урон мозгу; всё остальное (движение, экран, лечение) видит удержанное значение.
+     */
+    public static float naturalConsciousness(DoomedData d) {
+        float current = d.getConsciousness();
+        float[] n = NATURAL.get(d);
+        if (n == null || !AddTraits.active(d, AddTrait.BLOOD_BATH)) {
+            return current;
+        }
+        // между тиками сознание поменял кто-то другой (взрыв, ловушка, стимулятор)
+        if (current > n[1]) {
+            return Math.min(100.0F, n[0] + current - n[1]);
+        }
+        return current < n[1] ? Math.min(n[0], current) : n[0];
+    }
+
+    public static void rememberConsciousness(DoomedData d, float natural, float held) {
+        NATURAL.put(d, new float[] {natural, held});
+    }
+
+    public static void forgetConsciousness(DoomedData d) {
+        NATURAL.remove(d);
     }
 
     public static void forget(UUID id) {
